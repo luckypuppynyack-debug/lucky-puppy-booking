@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=DM+Sans:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" integrity="sha384-RkASv+6KfBMW9eknReJIJ6b3UnjKOKC5bOUaNgIY778NFbQ8MtWq9Lr/khUgqtTt" crossorigin="anonymous" />
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
@@ -28,6 +29,7 @@
   .header h1 { font-family: 'Playfair Display', serif; font-size: 30px; font-weight: 600; color: var(--text); }
   .header p { font-size: 14px; color: var(--text-muted); margin-top: 5px; }
   .steps { display: flex; align-items: center; justify-content: center; margin-bottom: 2rem; }
+  .steps[hidden] { display: none; }
   .step-dot { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; color: var(--text-muted); background: var(--card); transition: all .3s; flex-shrink: 0; }
   .step-dot.active { border-color: var(--green); color: var(--green-dark); background: var(--green-light); }
   .step-dot.done { border-color: var(--green); background: var(--green); color: #fff; }
@@ -36,7 +38,12 @@
   .page { display: none; animation: fadeIn .35s ease; }
   .page.active { display: block; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-  .svc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 8px; }
+  .first-time { text-align: center; font-size: 14px; line-height: 1.6; color: var(--green-dark); background: var(--green-light); border-radius: var(--radius-sm); padding: 12px 14px; }
+  .must-meet { grid-area: 2 / 1; text-align: center; font-size: 13px; line-height: 1.5; font-weight: 500; color: var(--green-dark); }
+  .first-time button { background: none; border: none; padding: 0; font: inherit; font-weight: 500; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  #card-meet { position: relative; border-color: var(--green); }
+  .start-here { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); background: var(--green); color: #fff; font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
+  .svc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 8px; }
   .svc-card { border: 1.5px solid var(--border); border-radius: var(--radius); padding: 1.5rem 1.25rem; cursor: pointer; background: var(--card); transition: border-color .15s, background .15s; text-align: center; }
   .svc-card:hover { border-color: var(--green); }
   .svc-card.selected { border-color: var(--green); background: var(--green-light); }
@@ -50,6 +57,7 @@
   .sec-label:first-child { margin-top: 0; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .field { margin-bottom: 10px; }
+  .field[hidden] { display: none; }
   .field label { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 4px; }
   .field input, .field textarea { width: 100%; font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text); background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 9px 12px; outline: none; transition: border-color .15s; -webkit-appearance: none; }
   .field input:focus, .field textarea:focus { border-color: var(--green); background: #fff; }
@@ -64,6 +72,7 @@
   .btn-back:hover { background: #f0f0ee; }
   .btn-next { flex: 1; padding: 13px; background: var(--green); color: #fff; border: none; border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 500; cursor: pointer; transition: background .15s; }
   .btn-next:hover { background: var(--green-dark); }
+  .btn-next[aria-disabled="true"] { background: #aaa; cursor: not-allowed; }
   .btn-next:disabled { background: #aaa; cursor: not-allowed; }
 
   /* Dog cards */
@@ -83,6 +92,88 @@
   .btn-add-date { width: 100%; padding: 10px; background: transparent; border: 1px dashed var(--green); border-radius: var(--radius-sm); color: var(--green-dark); font-family: 'DM Sans', sans-serif; font-size: 14px; cursor: pointer; margin-top: 4px; transition: background .15s; }
   .btn-add-date:hover { background: var(--green-light); }
 
+  /* Checkboxes */
+  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); cursor: pointer; }
+  .check input { width: 16px; height: 16px; accent-color: var(--green); flex-shrink: 0; }
+
+  /* Date and time pickers, in the page's colors */
+  .field select, .date-input { width: 100%; font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text); background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 9px 12px; outline: none; }
+  .daycare-date-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .daycare-date-row .date-input { flex: 1; width: auto; min-width: 0; }
+  .date-input.flatpickr-input { cursor: pointer; }
+  .field select:focus, .date-input:focus { border-color: var(--green); background-color: #fff; }
+  .field select { appearance: none; cursor: pointer; padding-right: 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%231D9E75' stroke-width='1.8'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+  .field select option { background: #fff; color: var(--text); }
+  @supports (appearance: base-select) {
+    .field select, .field select::picker(select) { appearance: base-select; }
+    .field select::picker-icon { display: none; }
+    .field select::picker(select) { border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; padding: 4px; margin-top: 4px; max-height: 260px; box-shadow: 0 6px 20px rgba(0,0,0,.1); }
+    .field select option { padding: 8px 10px; border-radius: 6px; font-size: 14px; }
+    .field select option:hover, .field select option:focus { background: var(--green-light); color: var(--green-dark); outline: none; }
+    .field select option:checked { background: var(--green); color: #fff; }
+    .field select option::checkmark { display: none; }
+  }
+  .flatpickr-calendar { font-family: 'DM Sans', sans-serif; border-radius: var(--radius); box-shadow: 0 6px 20px rgba(0,0,0,.1); border: 1px solid var(--border); }
+  .flatpickr-calendar.arrowTop::before, .flatpickr-calendar.arrowTop::after, .flatpickr-calendar.arrowBottom::before, .flatpickr-calendar.arrowBottom::after { display: none; }
+  .flatpickr-current-month { font-size: 115%; }
+  .flatpickr-months .flatpickr-prev-month:hover svg, .flatpickr-months .flatpickr-next-month:hover svg { fill: var(--green); }
+  span.flatpickr-weekday { color: var(--text-muted); font-weight: 500; }
+  .flatpickr-day { border-radius: 8px; color: var(--text); }
+  .flatpickr-day:hover, .flatpickr-day:focus { background: var(--green-light); border-color: var(--green-light); color: var(--green-dark); }
+  .flatpickr-day.today { border-color: var(--green); }
+  .flatpickr-day.selected, .flatpickr-day.selected:hover { background: var(--green); border-color: var(--green); color: #fff; }
+  .flatpickr-day.flatpickr-disabled, .flatpickr-day.flatpickr-disabled:hover { color: #c9c9c4; background: transparent; border-color: transparent; }
+
+  /* Price estimate, laid out like the invoice */
+  .estimate { border: 1px solid #D6EAEC; border-radius: var(--radius-sm); margin-top: 12px; font-size: 14px; overflow: hidden; }
+  .estimate[hidden] { display: none; }
+  .est-msg { padding: 12px 14px; font-size: 13px; color: var(--text-muted); }
+  .est-bar { display: flex; justify-content: space-between; align-items: center; background: #6A9EA5; color: #fff; padding: 9px 14px; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; }
+  .est-day { padding: 10px 14px 2px; font-size: 12px; font-weight: 500; color: #4A7F87; text-transform: uppercase; letter-spacing: .04em; border-top: 1px solid #D6EAEC; }
+  .est-bar + .est-day { border-top: none; }
+  .est-badge { font-size: 10px; padding: 2px 8px; border-radius: 10px; margin-left: 8px; }
+  .est-badge.Holiday { background: #FEF0EC; color: #A0522D; }
+  .est-badge.Weekend { background: #EAF0FB; color: #1A4A8A; }
+  .est-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 14px 8px; }
+  .est-row small { display: block; font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+  .est-row b { font-weight: 500; white-space: nowrap; }
+  .est-row.Holiday b { color: #A0522D; }
+  .est-total { text-transform: none; letter-spacing: 0; font-size: 15px; }
+  .est-total b { font-size: 22px; font-weight: 500; }
+  .est-note { padding: 10px 14px; font-size: 12px; color: var(--text-muted); line-height: 1.55; }
+  .est-note ul { margin: 2px 0 0 16px; }
+
+  /* Returning client note */
+  .remembered { font-size: 13px; color: var(--green-dark); background: var(--green-light); border-radius: var(--radius-sm); padding: 9px 12px; margin-bottom: 10px; }
+  .remembered[hidden] { display: none; }
+  .remembered button { background: none; border: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; }
+
+  /* Meet & greet: one question at a time, its lines fading in one after another */
+  .flow-track { height: 3px; border-radius: 3px; background: var(--border); overflow: hidden; margin-bottom: 2.25rem; }
+  .flow-track div { height: 100%; width: 0; background: var(--green); transition: width .6s ease; }
+  .flow-screen { display: none; }
+  .flow-screen.active { display: block; }
+  .flow-screen h2 { font-family: 'Playfair Display', serif; font-size: 30px; font-weight: 600; line-height: 1.25; text-align: center; outline: none; }
+  .flow-screen .lead { font-size: 17px; line-height: 1.5; color: var(--text-muted); text-align: center; margin-top: 10px; }
+  .line { animation: lineIn .7s ease both; animation-delay: calc(var(--n, 0) * .45s); }
+  #flow-1 .line { animation-delay: calc(var(--n, 0) * 1.1s); }
+  .flow-screen.seen .line, #flow-1.seen .line { animation-duration: .35s; animation-delay: 0s; }
+  .flow-screen.leaving { opacity: 0; transform: translateY(-10px); transition: opacity .25s ease, transform .25s ease; }
+  @keyframes lineIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .traits { display: grid; gap: 8px; }
+  .times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .times button { padding: 12px 4px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); font: inherit; font-size: 14px; color: var(--text); cursor: pointer; transition: border-color .15s, background .15s; }
+  .times button:hover { border-color: var(--green); }
+  .times button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+  @media (max-width: 480px) { .times { grid-template-columns: 1fr 1fr; } }
+  .trait { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); font-size: 14px; cursor: pointer; transition: border-color .15s, background .15s; }
+  .trait-note { font-size: 13px; line-height: 1.5; color: var(--text-muted); margin: -2px 2px 6px; }
+  .trait input { width: 17px; height: 17px; accent-color: var(--green); flex-shrink: 0; }
+  .trait:hover { border-color: var(--green); }
+  .trait:has(input:checked) { border-color: var(--green); background: var(--green-light); color: var(--green-dark); }
+  .trait:focus-within { outline: 2px solid var(--green); outline-offset: 1px; }
+  @media (prefers-reduced-motion: reduce) { .line, .page { animation: none !important; } .flow-screen.leaving, .flow-track div { transition: none; } }
+
   /* Confirmation */
   .confirm { text-align: center; padding: 2rem 0 1rem; }
   .confirm-icon { font-size: 52px; color: var(--green); display: block; margin-bottom: 1rem; }
@@ -96,6 +187,18 @@
   .fine-print { text-align: center; font-size: 12px; color: var(--text-muted); margin-top: 1rem; line-height: 1.6; }
   .fine-print a { color: var(--green-dark); text-decoration: none; }
   @media (max-width: 480px) { .row2 { grid-template-columns: 1fr; } .form-card { padding: 1.1rem; } }
+  /* Phones: tiles stacked, with the icon on the left and the price on the right */
+  @media (max-width: 480px) {
+    .svc-grid { grid-template-columns: 1fr; gap: 12px; }
+    .svc-card { display: grid; grid-template-columns: auto 1fr auto; column-gap: 14px; align-items: center; text-align: left; padding: 1.1rem 1rem; }
+    .svc-card i { grid-area: 1 / 1 / 3 / 2; margin: 0; }
+    .svc-card h3 { grid-area: 1 / 2; margin: 0; }
+    .svc-card .desc { grid-area: 2 / 2; }
+    .svc-card .price { grid-area: 1 / 3; text-align: right; }
+    .svc-card .per { grid-area: 2 / 3; text-align: right; margin: 0; align-self: start; }
+    .must-meet { grid-area: auto; text-align: left; margin: -4px 2px 6px; }
+    .start-here { left: 16px; transform: none; }
+  }
 </style>
 </head>
 <body>
@@ -106,7 +209,7 @@
     <p>Dog Boarding &amp; Daycare &nbsp;·&nbsp; Nyack, NY</p>
   </div>
 
-  <div class="steps">
+  <div class="steps" id="steps">
     <div class="step-dot active" id="dot-1">1</div>
     <div class="step-line" id="line-1"></div>
     <div class="step-dot" id="dot-2">2</div>
@@ -119,31 +222,43 @@
   <!-- Page 1: Service -->
   <div class="page active" id="page-1">
     <div class="svc-grid">
-      <div class="svc-card" id="card-daycare" onclick="selectService('daycare')" role="button" tabindex="0">
+      <div class="svc-card" id="card-meet" onclick="startMeet()" role="button" tabindex="0">
+        <span class="start-here">* New? Start here</span>
+        <i class="ti ti-heart-handshake"></i>
+        <h3>Meet &amp; greet</h3>
+        <div class="price">Free</div>
+        <div class="per">30 minutes</div>
+        <div class="desc">Weekend mornings. We'll assess temperament and fit.</div>
+      </div>
+      <p class="must-meet">* First-time clients must book a meet and greet before booking stays.</p>
+      <div class="svc-card" id="card-daycare" onclick="chooseService('daycare')" role="button" tabindex="0">
         <i class="ti ti-sun"></i>
         <h3>Daycare</h3>
-        <div class="price">$45</div>
+        <div class="price" id="price-daycare">$45</div>
         <div class="per">per day</div>
         <div class="desc">Half or full day in our home setting.</div>
       </div>
-      <div class="svc-card" id="card-boarding" onclick="selectService('boarding')" role="button" tabindex="0">
+      <div class="svc-card" id="card-boarding" onclick="chooseService('boarding')" role="button" tabindex="0">
         <i class="ti ti-moon"></i>
         <h3>Boarding</h3>
-        <div class="price">$75</div>
+        <div class="price" id="price-boarding">$75</div>
         <div class="per">per night</div>
         <div class="desc">Overnight stay - your dog joins our pack.</div>
       </div>
-    </div>
-    <div class="err" id="err-service">Please select a service.</div>
-    <div class="btn-row">
-      <button class="btn-next" onclick="goTo(2)">Continue &rarr;</button>
     </div>
   </div>
 
   <!-- Page 2: Owner info -->
   <div class="page" id="page-2">
-    <div class="form-card">
+    <div class="first-time">Haven't met us yet? <button type="button" onclick="startMeet()">Book your meet &amp; greet first</button></div>
+    <div class="form-card" id="owner-home"><div id="owner-fields">
       <div class="sec-label">Owner info</div>
+      <div class="field">
+        <label for="email">Email <span class="required">*</span></label>
+        <input type="email" id="email" placeholder="jane@email.com" autocomplete="email" />
+        <div class="err" id="err-email">Required.</div>
+      </div>
+      <div class="remembered" id="remembered" hidden>Welcome back! We filled in your details from your last booking on this device. <button type="button" onclick="forgetMe()">Clear them</button></div>
       <div class="row2">
         <div class="field">
           <label for="fname">First name <span class="required">*</span></label>
@@ -156,19 +271,15 @@
           <div class="err" id="err-lname">Required.</div>
         </div>
       </div>
-      <div class="row2">
+      <div>
         <div class="field">
           <label for="phone">Phone <span class="required">*</span></label>
           <input type="tel" id="phone" placeholder="(555) 000-0000" autocomplete="tel" />
           <div class="err" id="err-phone">Required.</div>
         </div>
-        <div class="field">
-          <label for="email">Email <span class="required">*</span></label>
-          <input type="email" id="email" placeholder="jane@email.com" autocomplete="email" />
-          <div class="err" id="err-email">Required.</div>
-        </div>
       </div>
-    </div>
+      <p class="est-note" style="padding:4px 0 0;">We use these details to manage your booking and to contact you about it.</p>
+    </div></div>
     <div class="btn-row">
       <button class="btn-back" onclick="goTo(1)">&larr; Back</button>
       <button class="btn-next" onclick="goTo(3)">Continue &rarr;</button>
@@ -201,11 +312,21 @@
         <div class="row2">
           <div class="field">
             <label for="date-start">Check-in date <span class="required">*</span></label>
-            <input type="date" id="date-start" />
+            <input type="date" class="date-input" id="date-start" />
           </div>
           <div class="field">
-            <label for="date-end">Check-out date</label>
-            <input type="date" id="date-end" />
+            <label for="time-dropoff">Drop-off time (optional)</label>
+            <select id="time-dropoff"><option value="">No time chosen</option></select>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="date-end">Check-out date <span class="required">*</span></label>
+            <input type="date" class="date-input" id="date-end" />
+          </div>
+          <div class="field">
+            <label for="time-pickup">Pick-up time (optional)</label>
+            <select id="time-pickup"><option value="">No time chosen</option></select>
           </div>
         </div>
       </div>
@@ -213,20 +334,25 @@
       <!-- Daycare dates -->
       <div id="daycare-dates" style="display:none">
         <div id="daycare-dates-list">
-          <div class="daycare-date-row" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-            <input type="date" class="daycare-date" style="flex:1;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text);background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;outline:none;" />
+          <div class="daycare-date-row">
+            <input type="date" class="daycare-date date-input" aria-label="Daycare date" />
             <button class="btn-remove-date" onclick="removeDaycareDate(this)" title="Remove" style="flex-shrink:0;">&times;</button>
           </div>
         </div>
         <button class="btn-add-date" onclick="addDaycareDate()">+ Add another day</button>
       </div>
       <div class="err" id="err-dates">Please select at least one date.</div>
+      <div class="estimate" id="estimate" aria-live="polite" hidden></div>
 
-      <div class="sec-label">Anything we should know?</div>
+      <div class="sec-label"><label for="notes">Tell us about your dog</label></div>
       <div class="field">
-        <textarea id="notes" placeholder="Allergies, medications, behavior notes, vaccination info..."></textarea>
+        <textarea id="notes" placeholder="We'd love to know more about your pup! Personality, favorite things, and any allergies, medications or special needs..."></textarea>
       </div>
+      <div id="send-home"><div id="send-extras">
+      <label class="check" style="margin-top:12px;"><input type="checkbox" id="remember" /> Remember my details on this device for next time</label>
+      <p class="est-note" style="padding:4px 0 0 24px;">Saves your name, phone, email and dogs' names in this browser only. Leave it unticked on a shared computer.</p>
       <div class="err-global" id="err-global">Something went wrong. Please try again or email us at <a href="mailto:luckypuppynyack@gmail.com">luckypuppynyack@gmail.com</a>.</div>
+      </div></div>
     </div>
     <div class="btn-row">
       <button class="btn-back" onclick="goTo(2)">&larr; Back</button>
@@ -234,33 +360,117 @@
     </div>
   </div>
 
+  <!-- Meet & greet flow -->
+  <div class="page" id="page-meet">
+    <div class="flow-track"><div id="flow-progress"></div></div>
+
+    <section class="flow-screen" id="flow-1">
+      <h2 class="line" tabindex="-1">Welcome to the pack!</h2>
+      <p class="lead line" style="--n:1">To start, we'd love to hear about your dog.</p>
+      <div class="line" style="--n:2">
+        <div class="form-card">
+          <div class="field">
+            <label for="meet-dog-0">What's your dog's name? <span class="required">*</span></label>
+            <div id="meet-dogs"><input type="text" id="meet-dog-0" class="meet-dog" placeholder="Biscuit" /></div>
+            <div class="err" id="err-meet-dog">Please enter your dog's name.</div>
+          </div>
+          <button type="button" class="btn-add-dog" onclick="addMeetDog()">+ Add another dog</button>
+          <div class="field" style="margin-top:18px;">
+            <label for="meet-notes">Tell us about them in 1-2 sentences</label>
+            <textarea id="meet-notes" placeholder="Age, breed, personality, favorite things..." style="min-height:120px;"></textarea>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-back" onclick="goTo(1)">&larr; Back</button>
+          <button class="btn-next" onclick="flowNext()">Continue &rarr;</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="flow-screen" id="flow-2">
+      <h2 class="line" tabindex="-1" id="flow-2-title"></h2>
+      <p class="lead line" style="--n:1">Check anything that applies. We can accommodate some of these, but not all.</p>
+      <div class="line" style="--n:2">
+        <div class="form-card">
+          <div id="traits-list"></div>
+          <div class="field" style="margin-top:18px;">
+            <label for="trait-notes">Anything you'd like to tell us about these?</label>
+            <textarea id="trait-notes" placeholder="What are their triggers? Any medications or food allergies?"></textarea>
+          </div>
+        </div>
+        <div class="err-global" id="err-traits" role="alert"><span id="err-traits-text"></span> Questions? Email <a href="mailto:luckypuppynyack@gmail.com">luckypuppynyack@gmail.com</a>.</div>
+        <div class="btn-row">
+          <button class="btn-back" onclick="showFlow(1)">&larr; Back</button>
+          <button class="btn-next" id="traits-next" onclick="flowNext()">Continue &rarr;</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="flow-screen" id="flow-3">
+      <h2 class="line" tabindex="-1">Let's schedule a meet and greet</h2>
+      <p class="lead line" style="--n:1">Meet and greets take place at our home, where we will assess temperament and fit.</p>
+      <div class="line" style="--n:2">
+        <div class="form-card">
+          <div class="field">
+            <label for="meet-date">Choose a Saturday or Sunday</label>
+            <select id="meet-date"></select>
+          </div>
+          <div class="field" id="meet-times-field" hidden>
+            <label id="meet-times-label">Choose a time</label>
+            <div class="times" id="meet-times" role="group" aria-labelledby="meet-times-label"></div>
+            <input type="hidden" id="meet-time" />
+          </div>
+          <div class="err" id="err-meet-when"></div>
+          <p class="est-note" style="padding:4px 0 0;">It's free and takes about 30 minutes. Once you send your request, we'll hold your time until we reply.</p>
+          <p class="est-note" style="padding:8px 0 0;">Meet and greets are on weekends only. Email special requests to <a href="mailto:luckypuppynyack@gmail.com">luckypuppynyack@gmail.com</a>.</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn-back" onclick="showFlow(2)">&larr; Back</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="flow-screen" id="flow-4">
+      <h2 class="line" tabindex="-1">Last thing! How can we reach you?</h2>
+      <div class="line" style="--n:1">
+        <div class="form-card"><div id="owner-flow"></div><div id="send-flow"></div></div>
+        <div class="btn-row">
+          <button class="btn-back" onclick="showFlow(3)">&larr; Back</button>
+          <button class="btn-next" id="meet-send" onclick="submitForm()">Request meet &amp; greet</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <!-- Page 4: Confirmation -->
   <div class="page" id="page-4">
     <div class="confirm">
       <i class="ti ti-circle-check confirm-icon"></i>
-      <h2>You're in the pack!</h2>
-      <p>Thanks for reaching out. We'll confirm your booking within 24 hours.</p>
+      <h2 id="confirm-title">You're in the pack!</h2>
+      <p id="confirm-text">Thanks for reaching out. We'll confirm your booking within 24 hours.</p>
       <div class="summary" id="summary"></div>
-      <p class="fine-print">Questions? <a href="mailto:luckypuppynyack@gmail.com">luckypuppynyack@gmail.com</a> or <a href="tel:9739023483">973-902-3483</a></p>
+      <p class="fine-print">Questions? <a href="mailto:luckypuppynyack@gmail.com">luckypuppynyack@gmail.com</a></p>
     </div>
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js" integrity="sha384-5JqMv4L/Xa0hfvtF06qboNdhvuYXUku9ZrhZh3bSk8VXF0A/RuSLHpLsSV9Zqhl6" crossorigin="anonymous"></script>
 <script>
 const ENDPOINT = "https://script.google.com/macros/s/AKfycbz6FF4rMUkOAoyg90HWmuvdH1Mzxf0vZghmkSznk5PhXVvfj4ijRp6Iq8e1C8TDOHk9pA/exec";
+const SERVICES = ['daycare', 'boarding', 'meet'];
 let selectedService = null;
 let currentPage = 1;
 let dogCount = 1;
 
 function selectService(s) {
   selectedService = s;
-  document.getElementById('card-daycare').classList.toggle('selected', s === 'daycare');
-  document.getElementById('card-boarding').classList.toggle('selected', s === 'boarding');
-  document.getElementById('err-service').classList.remove('show');
+  SERVICES.forEach(name => document.getElementById('card-' + name).classList.toggle('selected', s === name));
 }
 
+function chooseService(s) { selectService(s); goTo(2); }
+
 document.querySelectorAll('.svc-card').forEach(c => {
-  c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') c.click(); });
+  c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); } });
 });
 
 function v(id) { return document.getElementById(id).value.trim(); }
@@ -276,30 +486,287 @@ function updateSteps(to) {
   }
 }
 
+// A date as YYYY-MM-DD on the client's own clock. Not toISOString(): that is UTC, which
+// is already tomorrow in the evening here.
+function localDateStr(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function todayStr() { return localDateStr(new Date()); }
+function dayAfter(dateStr) {
+  const p = dateStr.split('-').map(Number);
+  return localDateStr(new Date(p[0], p[1] - 1, p[2] + 1));
+}
+
+// Greys out past days in every date picker, and check-out days that aren't after check-in.
+// validatePage3 checks the same rules again, because a typed date can ignore these.
+function applyMinDates() {
+  setUpDatePickers();
+  const today = todayStr();
+  const setMin = (i, min) => { if (i._flatpickr) i._flatpickr.set('minDate', min); else i.setAttribute('min', min); };
+  const start = v('date-start'), end = document.getElementById('date-end');
+  datePickers().forEach(i => { if (i !== end) setMin(i, today); });
+  setMin(end, dayAfter(start > today ? start : today));
+}
+
+// The real date boxes (the calendar adds a second, visible box beside each one).
+function datePickers() { return document.querySelectorAll('#date-start, #date-end, .daycare-date'); }
+
+// Gives each date box the calendar in the page's colors. Phones keep their own date
+// picker, and so does any browser where the calendar couldn't be loaded.
+function setUpDatePickers() {
+  if (typeof flatpickr === 'undefined' || /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent)) return;
+  datePickers().forEach(i => {
+    if (i._flatpickr) return;
+    const label = document.querySelector('label[for="' + i.id + '"]');
+    flatpickr(i, { altInput: true, altFormat: 'D, M j, Y', altInputClass: 'date-input shown-date', dateFormat: 'Y-m-d', monthSelectorType: 'static', disableMobile: true });
+    const shown = i._flatpickr.altInput;
+    if (!shown) return;
+    shown.placeholder = 'Choose a date';
+    if (label) { shown.id = i.id + '-shown'; label.htmlFor = shown.id; }
+    else shown.setAttribute('aria-label', 'Daycare date');
+  });
+}
+
+// Fills a time list with every half hour from first to last (hours; 16.5 is 4:30 PM).
+function addTimes(id, first, last) {
+  for (let m = first * 60; m <= last * 60; m += 30) {
+    const t = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    document.getElementById(id).add(new Option(showTime(t), t));
+  }
+}
+['time-dropoff', 'time-pickup'].forEach(id => addTimes(id, 7, 20.5));
+
+// Meet & greet rules. The script sends its own copy with the prices (see MEET_GREET in
+// meetgreet.js), including times already taken; these are only used if that can't be loaded.
+let MEET = { weekdays: [6, 0], times: ['10:30', '11:00', '11:30', '12:00'], closed: {} };
+
+// Times still open on a date, never one that has passed. A full day has every time closed.
+function openMeetTimes(day) {
+  const now = new Date(), taken = MEET.closed[day] || [];
+  const nowTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  if (day < todayStr()) return [];
+  return MEET.times.filter(t => !taken.includes(t) && (day > todayStr() || t > nowTime));
+}
+
+// Shows what's open over the next 12 weeks, keeping any choice that still is. Choosing a time
+// goes straight on to the next question.
+function fillMeetLists() {
+  const days = [];
+  for (let d = todayStr(), i = 0; i < 84; i++, d = dayAfter(d)) {
+    const p = d.split('-').map(Number);
+    if (MEET.weekdays.includes(new Date(p[0], p[1] - 1, p[2]).getDay()) && openMeetTimes(d).length) days.push(d);
+  }
+  const list = document.getElementById('meet-date'), was = list.value;
+  list.replaceChildren(new Option('Choose a date', ''), ...days.map(d => new Option(showDate(d, { weekday: 'short', month: 'short', day: 'numeric' }), d)));
+  list.value = days.includes(was) ? was : '';
+
+  const times = list.value ? openMeetTimes(list.value) : [], chosen = document.getElementById('meet-time');
+  if (!times.includes(chosen.value)) chosen.value = '';
+  document.getElementById('meet-times-field').hidden = !times.length;
+  document.getElementById('meet-times').replaceChildren(...times.map(t => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = showTime(t);
+    b.setAttribute('aria-pressed', t === chosen.value);
+    b.onclick = () => { chosen.value = t; fillMeetLists(); flowNext(); };
+    return b;
+  }));
+}
+document.getElementById('meet-date').addEventListener('change', fillMeetLists);
+document.getElementById('date-start').addEventListener('change', applyMinDates);
+
+// What's wrong with the chosen dates, or '' if they're fine. (YYYY-MM-DD text compares in date order.)
+function datesProblem() {
+  const today = todayStr();
+  if (selectedService === 'boarding') {
+    const start = v('date-start'), end = v('date-end');
+    if (!start || !end) return 'Please select a check-in and a check-out date.';
+    if (start < today) return 'Check-in can\'t be in the past.';
+    if (end <= start) return 'Check-out must be after check-in.';
+    if (PRICES && v('time-pickup') >= PRICES.fees.cutoff) return 'Pick-up must be before ' + showTime(PRICES.fees.cutoff) + '. For a later pick-up, choose the next day as your check-out.';
+    return '';
+  }
+  const dates = getDaycareDates();
+  if (!dates.length) return 'Please select at least one date.';
+  if (dates.some(d => d < today)) return 'Daycare dates can\'t be in the past.';
+  if (new Set(dates).size !== dates.length) return 'You picked the same day twice.';
+  return '';
+}
+
 function goTo(page) {
-  if (page === 2 && !validatePage1()) return;
+  if (page === 2 && selectedService === 'meet') { startMeet(); return; }
+  if (page === 1 || page === 'meet') placeSharedFields(page === 'meet');
   if (page === 3 && !validatePage2()) return;
 
   // Show correct date section when arriving at page 3
   if (page === 3) {
-    const today = new Date().toISOString().split('T')[0];
     document.getElementById('boarding-dates').style.display = selectedService === 'boarding' ? 'block' : 'none';
     document.getElementById('daycare-dates').style.display = selectedService === 'daycare' ? 'block' : 'none';
-    // Set min date to today for all date inputs
-    document.querySelectorAll('input[type="date"]').forEach(i => i.setAttribute('min', today));
+    applyMinDates();
   }
 
   document.getElementById('page-' + currentPage).classList.remove('active');
   currentPage = page;
   document.getElementById('page-' + currentPage).classList.add('active');
+  document.getElementById('steps').hidden = page === 'meet' || (page === 4 && selectedService === 'meet');
   updateSteps(page);
+  if (page === 3) { loadPrices(); updateEstimate(); }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function validatePage1() {
-  if (!selectedService) { showErr('err-service', true); return false; }
-  showErr('err-service', false); return true;
+// ── MEET & GREET FLOW ──
+const TRAITS = ['House trained', 'Reactivity', 'Anxiety', 'Stomach issues', 'Resource guarding'];
+let flowStep = 0, flowTimer = null, meetTraits = [[]];  // the ticked traits, one list per dog
+
+function startMeet() {
+  selectService('meet');
+  goTo('meet');
+  showFlow(1);
 }
+
+// The contact boxes and "remember my details" are shared with the booking pages, so there is
+// only one copy of each: it moves to whichever page is in use.
+function placeSharedFields(inFlow) {
+  document.getElementById(inFlow ? 'owner-flow' : 'owner-home').append(document.getElementById('owner-fields'));
+  document.getElementById(inFlow ? 'send-flow' : 'send-home').append(document.getElementById('send-extras'));
+}
+
+// Fades out the current question and brings in the next. Its lines appear one at a time the
+// first time, and together after that.
+function showFlow(step) {
+  const from = document.getElementById('flow-' + flowStep), to = document.getElementById('flow-' + step);
+  clearTimeout(flowTimer);
+  if (step === 2) { showErr('err-traits', false); fillTraits(); }
+  if (step === 3) fillMeetLists();
+  document.getElementById('flow-progress').style.width = step * 25 + '%';
+  const enter = () => {
+    document.querySelectorAll('.flow-screen').forEach(x => x.classList.remove('active', 'leaving'));
+    if (from) from.classList.add('seen');
+    to.classList.add('active');
+    to.querySelector('h2').focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  if (from && from !== to && from.classList.contains('active')) {
+    from.classList.add('leaving');
+    flowTimer = setTimeout(enter, 250);
+  } else enter();
+  flowStep = step;
+}
+
+function flowNext() {
+  if (flowStep === 1) {
+    const ok = getMeetDogs().length > 0;
+    showErr('err-meet-dog', !ok);
+    if (!ok) return;
+  }
+  if (flowStep === 2 && !checkTraits(true)) return;
+  if (flowStep === 3 && !validateMeetTime()) return;
+  showFlow(flowStep + 1);
+}
+
+function validateMeetTime() {
+  const problem = meetTimeProblem();
+  document.getElementById('err-meet-when').textContent = problem;
+  showErr('err-meet-when', !!problem);
+  return !problem;
+}
+
+document.getElementById('meet-date').addEventListener('change', () => showErr('err-meet-when', false));
+
+// What's wrong with the chosen meet & greet time, or '' if it's fine.
+function meetTimeProblem() {
+  const d = v('meet-date'), t = v('meet-time');
+  if (!d || !t) return 'Please choose a date and time.';
+  if (!openMeetTimes(d).includes(t)) return 'That time is no longer open. Please choose another.';
+  return '';
+}
+
+function getMeetDogs() {
+  return Array.from(document.querySelectorAll('.meet-dog')).map(i => i.value.trim()).filter(n => n);
+}
+
+function addMeetDog() {
+  const row = document.createElement('div'), input = document.createElement('input'), remove = document.createElement('button');
+  row.style.cssText = 'display:flex;gap:8px;margin-top:8px;';
+  input.type = 'text'; input.className = 'meet-dog'; input.placeholder = 'Cookie';
+  input.setAttribute('aria-label', 'Another dog\'s name');
+  remove.type = 'button'; remove.className = 'btn-remove-date'; remove.textContent = '\u00d7';
+  remove.setAttribute('aria-label', 'Remove this dog');
+  remove.onclick = () => {
+    meetTraits.splice(Array.from(document.querySelectorAll('.meet-dog')).indexOf(input), 1);
+    row.remove();
+  };
+  row.append(input, remove);
+  document.getElementById('meet-dogs').append(row);
+  meetTraits.push([]);
+  input.focus();
+}
+
+// One set of tick boxes per dog, keeping what was ticked before.
+function fillTraits() {
+  const dogs = getMeetDogs(), list = document.getElementById('traits-list');
+  document.getElementById('flow-2-title').textContent = dogs.length === 1 ? 'Thanks! A little more about ' + dogs[0] : 'Thanks! A little more about your dogs';
+  list.replaceChildren();
+  document.querySelectorAll('.meet-dog').forEach((input, i) => {
+    if (!input.value.trim()) return;
+    if (dogs.length > 1) {
+      const name = document.createElement('div');
+      name.className = 'sec-label'; name.textContent = input.value.trim();
+      list.append(name);
+    }
+    const group = document.createElement('div');
+    group.className = 'traits'; group.setAttribute('role', 'group'); group.setAttribute('aria-label', input.value.trim());
+    TRAITS.forEach(trait => {
+      const label = document.createElement('label'), box = document.createElement('input');
+      label.className = 'trait'; box.type = 'checkbox'; box.checked = meetTraits[i].includes(trait);
+      box.onchange = () => { meetTraits[i] = TRAITS.filter(t => t === trait ? box.checked : meetTraits[i].includes(t)); checkTraits(false); };
+      label.append(box, trait);
+      group.append(label);
+      if (trait === 'House trained') {
+        const note = document.createElement('p');
+        note.className = 'trait-note';
+        note.innerHTML = 'Trained to potty outside. Pee pads don\'t count.';
+        note.id = 'house-note-' + i;
+        box.setAttribute('aria-describedby', note.id);
+        group.append(note);
+      }
+    });
+    list.append(group);
+  });
+  checkTraits(false);
+}
+
+// Dogs must be house trained, and we can't take dogs who resource guard. Continue is greyed out
+// until both are fine, but can still be pressed, to say why. A ticked "Resource guarding" is
+// explained straight away; a missing "House trained" only once they try to continue.
+function checkTraits(tried) {
+  const dogs = Array.from(document.querySelectorAll('.meet-dog')).map((input, i) => ({ name: input.value.trim(), traits: meetTraits[i] })).filter(d => d.name);
+  const guards = dogs.filter(d => d.traits.includes('Resource guarding')), untrained = dogs.filter(d => !d.traits.includes('House trained'));
+  const names = list => list.map(d => d.name).join(' and ');
+  let why = '';
+  if (guards.length) why = 'We\'re sorry, but we can\'t accommodate dogs who resource guard, so we aren\'t able to book a visit for ' + names(guards) + '.';
+  else if (untrained.length && (tried || document.getElementById('err-traits').classList.contains('show'))) {
+    why = 'We only accept dogs who are house trained, which means trained to potty outside. Pee pads don\'t count. If that\'s true for ' + names(untrained) + ', please check "House trained" to continue.';
+  }
+  document.getElementById('traits-next').setAttribute('aria-disabled', guards.length + untrained.length > 0);
+  document.getElementById('err-traits-text').textContent = why;
+  showErr('err-traits', !!why);
+  return !guards.length && !untrained.length;
+}
+
+// "Reactivity, House trained", or "Rex: Anxiety; Bella: House trained" for more than one dog.
+function traitsText() {
+  const dogs = getMeetDogs(), parts = [];
+  document.querySelectorAll('.meet-dog').forEach((input, i) => {
+    const name = input.value.trim();
+    if (name && (dogs.length > 1 || meetTraits[i].length)) parts.push((dogs.length > 1 ? name + ': ' : '') + (meetTraits[i].join(', ') || 'nothing ticked'));
+  });
+  return parts.join('; ');
+}
+
+document.getElementById('page-meet').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches('input[type="text"]') && flowStep === 1) { e.preventDefault(); flowNext(); }
+});
 
 function validatePage2() {
   let ok = true;
@@ -319,12 +786,9 @@ function validatePage3() {
   } else { showErr('err-dogs', false); }
 
   // Validate dates
-  if (selectedService === 'boarding') {
-    if (!v('date-start')) { showErr('err-dates', true); ok = false; } else { showErr('err-dates', false); }
-  } else {
-    const dates = getDaycareDates();
-    if (dates.length === 0 || dates.some(d => !d)) { showErr('err-dates', true); ok = false; } else { showErr('err-dates', false); }
-  }
+  const problem = datesProblem();
+  if (problem) { document.getElementById('err-dates').textContent = problem; ok = false; }
+  showErr('err-dates', !!problem);
 
   return ok;
 }
@@ -354,6 +818,7 @@ function addDog() {
     </div>
   `;
   container.appendChild(div);
+  updateEstimate();
 }
 
 function removeDog(btn) {
@@ -364,41 +829,250 @@ function removeDog(btn) {
     c.querySelector('.dog-card-header span').textContent = 'Dog ' + (i + 1);
   });
   dogCount = document.querySelectorAll('.dog-card').length;
+  updateEstimate();
 }
 
 function addDaycareDate() {
   const list = document.getElementById('daycare-dates-list');
   const row = document.createElement('div');
   row.className = 'daycare-date-row';
-  row.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:10px;';
   row.innerHTML = `
-    <input type="date" class="daycare-date" style="flex:1;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text);background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;outline:none;" />
+    <input type="date" class="daycare-date date-input" aria-label="Daycare date" />
     <button class="btn-remove-date" onclick="removeDaycareDate(this)" title="Remove" style="flex-shrink:0;">&times;</button>
   `;
   list.appendChild(row);
+  applyMinDates();
 }
 
 function removeDaycareDate(btn) {
   const rows = document.querySelectorAll('.daycare-date-row');
-  if (rows.length > 1) btn.closest('.daycare-date-row').remove();
+  if (rows.length > 1) {
+    const row = btn.closest('.daycare-date-row'), date = row.querySelector('.daycare-date');
+    if (date._flatpickr) date._flatpickr.destroy();
+    row.remove();
+  }
+  updateEstimate();
 }
 
+// ── PRICE ESTIMATE ──
+// The booking script sends its price list once, when this page opens. Every rate, label and
+// holiday in it comes from the same sheet and code as the invoices, so nothing here needs
+// changing when prices do. If it can't be loaded, booking still works.
+let PRICES = null, pricesLoading = false;
+
+async function loadPrices() {
+  if (PRICES || pricesLoading) return;
+  pricesLoading = true;
+  const stop = new AbortController();
+  const timeout = setTimeout(() => stop.abort(), 20000);
+  try {
+    const p = await (await fetch(ENDPOINT + '?action=prices', { signal: stop.signal })).json();
+    if (p.ok) PRICES = p;
+    if (p.meet) { MEET = p.meet; fillMeetLists(); }
+  } catch (e) {}
+  clearTimeout(timeout);
+  pricesLoading = false;
+  if (PRICES) {
+    ['daycare', 'boarding'].forEach(s => { document.getElementById('price-' + s).textContent = '$' + basePrice(s); });
+  }
+  updateEstimate();
+}
+loadPrices();
+document.getElementById('page-3').addEventListener('change', updateEstimate);
+document.getElementById('page-3').addEventListener('input', updateEstimate);
+
+function basePrice(service) {
+  return PRICES ? PRICES.prices[service].Weekday.adult.first.rate : (service === 'boarding' ? 75 : 45);
+}
+function dollars(n) { return '$' + n.toFixed(2); }
+function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+function showDate(dateStr, opts) {
+  const p = dateStr.split('-').map(Number);
+  return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('en-US', opts);
+}
+
+function getDogs() {
+  return Array.from(document.querySelectorAll('.dog-card')).map((c, i) => ({
+    name: c.querySelector('.dog-name').value.trim() || 'Dog ' + (i + 1),
+  }));
+}
+
+// The estimate as invoice lines, with every dog at the adult rate (the invoice finds puppies
+// from the intake form; the note under the estimate gives their price): { groups: [{ label, dayType, rows: [{ name, note, amount }] }], total }
+function buildEstimate() {
+  const dogs = getDogs(), groups = [];
+  const typeOf = d => PRICES.days[d] || 'Weekday';
+  const priceOf = (kind, dayType, i) => PRICES.prices[kind][dayType].adult[i ? 'extra' : 'first'];
+
+  if (selectedService === 'boarding') {
+    const nights = [], end = v('date-end');
+    for (let d = v('date-start'); d < end && nights.length < 400; d = dayAfter(d)) nights.push(d);
+    const kind = nights.length >= PRICES.extendedNights ? 'extended' : 'boarding';
+    // Boarding has no weekend rate, so weekend nights sit with weekday ones, as on the invoice.
+    nights.forEach(d => {
+      const dayType = typeOf(d) === 'Holiday' ? 'Holiday' : 'Weekday', last = groups[groups.length - 1];
+      if (last && last.dayType === dayType) last.nights.push(d); else groups.push({ dayType, nights: [d] });
+    });
+    groups.forEach(g => {
+      const n = g.nights.length, md = { month: 'short', day: 'numeric' };
+      g.label = showDate(g.nights[0], md) + '\u2013' + showDate(dayAfter(g.nights[n - 1]), md) + ' (' + plural(n, 'night') + ')';
+      g.rows = dogs.map((dog, i) => {
+        const p = priceOf(kind, g.dayType, i);
+        return { name: dog.name, note: p.label + ' \u00d7 ' + plural(n, 'night') + ' \u00d7 ' + dollars(p.rate), amount: p.rate * n };
+      });
+    });
+  } else {
+    getDaycareDates().sort().forEach(d => {
+      const dayType = typeOf(d);
+      groups.push({ dayType, label: showDate(d, { weekday: 'short', month: 'short', day: 'numeric' }),
+        rows: dogs.map((dog, i) => { const p = priceOf('daycare', dayType, i); return { name: dog.name, note: p.label, amount: p.rate }; }) });
+    });
+  }
+  const fees = selectedService === 'boarding' ? timeFees() : [];
+  const total = groups.reduce((t, g) => t + g.rows.reduce((s, r) => s + r.amount, 0), 0) + fees.reduce((t, f) => t + f.amount, 0);
+  return { groups, fees, total };
+}
+
+// The fees a boarding client's planned times would add, worded as on the invoice.
+function timeFees() {
+  const f = PRICES.fees, drop = v('time-dropoff'), pick = v('time-pickup'), fees = [];
+  const mins = t => { const p = t.split(':').map(Number); return p[0] * 60 + p[1]; };
+  const tier = f.late.find(t => pick >= t.from && pick < t.to);
+  if (pick && tier) fees.push({ name: 'Late pickup', note: 'Pickup ' + tier.window, amount: tier.fee });
+  if (drop && pick && mins(pick) - mins(drop) >= f.dayRateHours * 60) {
+    fees.push({ name: 'Day rate', note: 'Pickup time ' + f.dayRateHours + '+ hours after dropoff time', amount: f.dayRate });
+  }
+  return fees;
+}
+
+// "15:30" -> "3:30 PM"
+function showTime(t) {
+  const p = t.split(':').map(Number);
+  return ((p[0] + 11) % 12 + 1) + ':' + String(p[1]).padStart(2, '0') + (p[0] >= 12 ? ' PM' : ' AM');
+}
+
+function updateEstimate() {
+  const box = document.getElementById('estimate');
+  if (currentPage !== 3 || datesProblem()) { box.hidden = true; return; }
+  box.hidden = false;
+  box.textContent = '';
+  // Text only (never innerHTML): dog names are typed by the client.
+  const add = (parent, tag, cls, text) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text !== undefined) el.textContent = text;
+    return parent.appendChild(el);
+  };
+  if (!PRICES) {
+    add(box, 'div', 'est-msg', pricesLoading ? 'Loading prices...' : 'We couldn\'t load prices just now. You can still send your booking.');
+    return;
+  }
+
+  const est = buildEstimate();
+  const addRow = (cls, r) => {
+    const row = add(box, 'div', 'est-row ' + cls), left = add(row, 'span', '', r.name);
+    add(left, 'small', '', r.note);
+    add(row, 'b', '', dollars(r.amount));
+  };
+  const bar = add(box, 'div', 'est-bar');
+  add(bar, 'span', '', 'Your estimate'); add(bar, 'span', '', 'Amount');
+  est.groups.forEach(g => {
+    const head = add(box, 'div', 'est-day', g.label);
+    if (g.dayType !== 'Weekday') add(head, 'span', 'est-badge ' + g.dayType, g.dayType);
+    g.rows.forEach(r => addRow(g.dayType, r));
+  });
+  if (est.fees.length) add(box, 'div', 'est-day', 'Based on your times');
+  est.fees.forEach(r => addRow('', r));
+  const total = add(box, 'div', 'est-bar est-total');
+  add(total, 'span', '', 'Estimated total'); add(total, 'b', '', dollars(est.total));
+
+  const f = PRICES.fees, note = add(box, 'div', 'est-note');
+  if (est.groups.some(g => g.dayType === 'Holiday')) add(note, 'div', '', 'Holiday dates are ' + PRICES.holidayPercent + '% more than the standard rate.');
+  add(note, 'div', '', 'Added only if they apply:');
+  const list = add(note, 'ul');
+  add(list, 'li', '', 'We pick up your dog: $' + f.pickup + '. We drop off your dog: $' + f.dropoff + '. Prices may vary by distance.');
+  const pup = PRICES.prices[selectedService].Weekday.puppy, per = selectedService === 'boarding' ? ' a night' : ' a day';
+  add(list, 'li', '', 'Puppies under 1 year: $' + pup.first.rate + per + ' instead of $' + basePrice(selectedService) + ', or $' + pup.extra.rate + ' as an additional dog. We check this from your intake form.');
+  // Leave out the ones the client's times have already settled.
+  const boarding = selectedService === 'boarding', pickGiven = boarding && v('time-pickup');
+  if (!pickGiven) add(list, 'li', '', 'Late pickup: ' + f.late.map(t => t.window + ', $' + t.fee).join('; ') + '.');
+  if (boarding && !(pickGiven && v('time-dropoff'))) add(list, 'li', '', 'Day rate: $' + f.dayRate + ' if you collect your dog ' + f.dayRateHours + ' or more hours after your drop-off time.');
+  add(note, 'div', '', 'We\'ll confirm the final price' + (boarding ? ', based on your actual times.' : '.'));
+}
+
+// ── RETURNING CLIENTS ──
+// If the client ticks "Remember my details", keeps them in their own browser after they book
+// and fills them in when they type the same email there again. Details are never looked up online by email: this
+// page is public, so that would show anyone a client's phone number.
+const SAVED_KEY = 'lp-clients-v1';
+
+function savedClients() {
+  try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || {}; } catch (e) { return {}; }
+}
+
+function saveOrForgetClient(p, dogNames) {
+  try {
+    const all = savedClients();
+    if (!document.getElementById('remember').checked) delete all[p.email.toLowerCase()];
+    else all[p.email.toLowerCase()] = { fname: p.firstName, lname: p.lastName, phone: p.phone, dogs: dogNames };
+    localStorage.setItem(SAVED_KEY, JSON.stringify(all));
+  } catch (e) {}
+}
+
+function fillSavedClient() {
+  const all = savedClients(), email = v('email').toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(all, email)) return;
+  const c = all[email];
+  // Only fills empty boxes, so nothing the client has typed is replaced.
+  ['fname', 'lname', 'phone'].forEach(id => { if (!v(id)) document.getElementById(id).value = c[id] || ''; });
+  if (!getDogNames().length) {
+    while (document.querySelectorAll('.dog-card').length < c.dogs.length) addDog();
+    document.querySelectorAll('.dog-name').forEach((el, i) => { el.value = c.dogs[i] || ''; });
+  }
+  document.getElementById('remember').checked = true;
+  document.getElementById('remembered').hidden = false;
+}
+['input', 'change'].forEach(t => document.getElementById('email').addEventListener(t, fillSavedClient));
+
+function forgetMe() {
+  try {
+    const all = savedClients();
+    delete all[v('email').toLowerCase()];
+    localStorage.setItem(SAVED_KEY, JSON.stringify(all));
+  } catch (e) {}
+  ['fname', 'lname', 'phone', 'email'].forEach(id => { document.getElementById(id).value = ''; });
+  document.querySelectorAll('.dog-card').forEach((c, i) => { if (i) c.remove(); else c.querySelector('.dog-name').value = ''; });
+  dogCount = 1;
+  document.getElementById('remember').checked = false;
+  document.getElementById('remembered').hidden = true;
+}
+
+let meetBookingId = '';  // kept if a meet & greet has to be sent again, so it's only saved once
+
 async function submitForm() {
-  if (!validatePage3()) return;
-  const btn = document.getElementById('submit-btn');
+  const boarding = selectedService === 'boarding', meet = selectedService === 'meet';
+  if (meet) {
+    if (!validatePage2()) return;
+    if (!validateMeetTime()) { showFlow(3); return; }
+  } else if (!validatePage3()) return;
+  const btn = document.getElementById(meet ? 'meet-send' : 'submit-btn'), btnLabel = btn.textContent;
   btn.disabled = true;
   btn.textContent = 'Sending...';
+  showErr('err-global', false);
 
-  const dogNames = getDogNames();
+  const dogNames = meet ? getMeetDogs() : getDogNames();
   const now = new Date();
   const datePart = now.getFullYear().toString() +
     String(now.getMonth() + 1).padStart(2, '0') +
     String(now.getDate()).padStart(2, '0');
   const sequence = String(Math.floor(Math.random() * 900) + 100);
-  const bookingId = 'LP-' + datePart + '-' + sequence;
+  const bookingId = (meet && meetBookingId) || 'LP-' + datePart + '-' + sequence;
+  if (meet) meetBookingId = bookingId;
 
   let dates = '';
-  if (selectedService === 'boarding') {
+  if (meet) {
+    dates = v('meet-date');
+  } else if (boarding) {
     dates = v('date-start') + (v('date-end') ? ' to ' + v('date-end') : '');
   } else {
     dates = getDaycareDates().join(', ');
@@ -406,7 +1080,7 @@ async function submitForm() {
 
   const payload = {
     bookingId: bookingId,
-    service: selectedService === 'boarding' ? 'Boarding ($75/night)' : 'Daycare ($45/day)',
+    service: meet ? 'Meet & Greet' : boarding ? 'Boarding ($' + basePrice('boarding') + '/night)' : 'Daycare ($' + basePrice('daycare') + '/day)',
     firstName: v('fname'),
     lastName: v('lname'),
     phone: v('phone'),
@@ -414,42 +1088,75 @@ async function submitForm() {
     dogs: dogNames.join(', '),
     numberOfDogs: dogNames.length,
     dates: dates,
-    startDate: selectedService === 'boarding' ? v('date-start') : getDaycareDates()[0],
-    endDate: selectedService === 'boarding' ? v('date-end') : getDaycareDates()[getDaycareDates().length - 1],
-    notes: v('notes'),
+    startDate: meet ? dates : boarding ? v('date-start') : getDaycareDates()[0],
+    endDate: meet ? dates : boarding ? v('date-end') : getDaycareDates()[getDaycareDates().length - 1],
+    dropoffTime: boarding ? v('time-dropoff') : '',
+    pickupTime: boarding ? v('time-pickup') : '',
+    meetTime: meet ? v('meet-time') : '',
+    traits: meet ? [traitsText(), v('trait-notes')].filter(t => t).join('. ') : '',
+    notes: v(meet ? 'meet-notes' : 'notes'),
   };
 
   try {
-    await fetch(ENDPOINT, {
+    const response = await fetch(ENDPOINT, {
       method: 'POST',
-      mode: 'no-cors',
+      mode: meet ? 'cors' : 'no-cors',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify(payload),
     });
+    if (meet) {
+      // Unlike bookings, read the reply: someone else may have just taken the time.
+      const reply = await response.json();
+      if (reply.error === 'time taken') {
+        MEET = reply.meet;
+        btn.disabled = false;
+        btn.textContent = btnLabel;
+        showFlow(3);
+        document.getElementById('err-meet-when').textContent = 'Sorry, someone just took that time. Please choose another.';
+        showErr('err-meet-when', true);
+        return;
+      }
+      if (!reply.bookingId) throw new Error(reply.error || 'not saved');
+      payload.bookingId = reply.bookingId;
+    }
 
     const rows = [
-      ['Booking ID', bookingId],
+      ['Booking ID', payload.bookingId],
       ['Service', payload.service],
       ['Owner', payload.firstName + ' ' + payload.lastName],
       ['Phone', payload.phone],
       ['Email', payload.email],
       ['# of Dogs', String(payload.numberOfDogs)],
       ['Dogs', payload.dogs],
-      ['Dates', dates],
     ];
-    if (payload.notes) rows.push(['Notes', payload.notes]);
+    const when = (d, t) => showDate(d, { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + showTime(t);
+    if (meet) rows.push(['When', when(dates, payload.meetTime)]); else rows.push(['Dates', dates]);
+    if (payload.dropoffTime) rows.push(['Drop-off time', showTime(payload.dropoffTime)]);
+    if (payload.pickupTime) rows.push(['Pick-up time', showTime(payload.pickupTime)]);
+    if (payload.traits) rows.push(['Good to know', payload.traits]);
+    if (payload.notes) rows.push([meet ? 'About' : 'Notes', payload.notes]);
 
-    document.getElementById('summary').innerHTML = rows
-      .map(([k, val]) => `<div class="sum-row"><span>${k}</span><span>${val}</span></div>`)
-      .join('');
+    document.getElementById('summary').replaceChildren(...rows.map(cells => {
+      const row = document.createElement('div');
+      row.className = 'sum-row';
+      cells.forEach(text => { row.appendChild(document.createElement('span')).textContent = text; });
+      return row;
+    }));
 
+    if (meet) document.getElementById('confirm-title').textContent = 'We can\'t wait to meet ' + (dogNames.length === 1 ? dogNames[0] : 'your dogs') + '!';
+    if (meet) document.getElementById('confirm-text').textContent = 'Thanks for reaching out. We\'ll confirm your meet & greet time within 24 hours.';
+    saveOrForgetClient(payload, dogNames);
     goTo(4);
   } catch(e) {
     showErr('err-global', true);
     btn.disabled = false;
-    btn.textContent = 'Submit booking';
+    btn.textContent = btnLabel;
   }
 }
+
+// A website button can open the form with a service already chosen, such as "?service=meet".
+const linkedService = new URLSearchParams(location.search).get('service');
+if (SERVICES.includes(linkedService)) { selectService(linkedService); goTo(2); }  // goTo(2) starts the meet & greet flow
 </script>
 </body>
 </html>
