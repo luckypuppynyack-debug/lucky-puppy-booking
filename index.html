@@ -314,7 +314,7 @@
             <label for="date-start">Check-in date <span class="required">*</span></label>
             <input type="date" class="date-input" id="date-start" />
           </div>
-          <div class="field">
+          <div class="field" id="dropoff-field">
             <label for="time-dropoff">Drop-off time (optional)</label>
             <select id="time-dropoff"><option value="">No time chosen</option></select>
           </div>
@@ -324,7 +324,7 @@
             <label for="date-end">Check-out date <span class="required">*</span></label>
             <input type="date" class="date-input" id="date-end" />
           </div>
-          <div class="field">
+          <div class="field" id="pickup-field">
             <label for="time-pickup">Pick-up time (optional)</label>
             <select id="time-pickup"><option value="">No time chosen</option></select>
           </div>
@@ -342,6 +342,17 @@
         <button class="btn-add-date" onclick="addDaycareDate()">+ Add another day</button>
       </div>
       <div class="err" id="err-dates">Please select at least one date.</div>
+
+      <div class="sec-label">Need a ride? (optional)</div>
+      <div class="traits">
+        <label class="trait"><input type="checkbox" id="ride-pickup" /> Pick up my dog from home</label>
+        <label class="trait"><input type="checkbox" id="ride-dropoff" /> Bring my dog back home</label>
+      </div>
+      <div class="field" id="ride-zip-field" style="margin-top:12px;" hidden>
+        <label for="ride-zip">Your ZIP code <span class="required">*</span></label>
+        <input type="text" id="ride-zip" inputmode="numeric" maxlength="5" autocomplete="postal-code" placeholder="10960" />
+        <div class="err" id="err-ride">Please enter your 5-digit ZIP code, so we can price the ride.</div>
+      </div>
       <div class="estimate" id="estimate" aria-live="polite" hidden></div>
 
       <div class="sec-label"><label for="notes">Tell us about your dog</label></div>
@@ -534,7 +545,7 @@ function addTimes(id, first, last) {
     document.getElementById(id).add(new Option(showTime(t), t));
   }
 }
-['time-dropoff', 'time-pickup'].forEach(id => addTimes(id, 7, 20.5));
+['time-dropoff', 'time-pickup'].forEach(id => addTimes(id, 8.5, 20.5));
 
 // Meet & greet rules. The script sends its own copy with the prices (see MEET_GREET in
 // meetgreet.js), including times already taken; these are only used if that can't be loaded.
@@ -790,6 +801,9 @@ function validatePage3() {
   if (problem) { document.getElementById('err-dates').textContent = problem; ok = false; }
   showErr('err-dates', !!problem);
 
+  if (!rideZipOk()) ok = false;
+  showErr('err-ride', !rideZipOk());
+
   return ok;
 }
 
@@ -929,8 +943,65 @@ function buildEstimate() {
     });
   }
   const fees = selectedService === 'boarding' ? timeFees() : [];
-  const total = groups.reduce((t, g) => t + g.rows.reduce((s, r) => s + r.amount, 0), 0) + fees.reduce((t, f) => t + f.amount, 0);
-  return { groups, fees, total };
+  const ride = rideFees();
+  const total = groups.reduce((t, g) => t + g.rows.reduce((s, r) => s + r.amount, 0), 0) + fees.concat(ride.fees).reduce((t, f) => t + f.amount, 0);
+  return { groups, fees, ride, total };
+}
+
+// ── RIDES ──
+// "pickup" is us collecting the dog and "dropoff" is us taking the dog home, as on the invoice.
+// When we drive, the client's own drop-off or pick-up time doesn't apply, so it's hidden.
+function rides() {
+  const on = id => document.getElementById(id).checked;
+  return { pickup: on('ride-pickup'), dropoff: on('ride-dropoff'), zip: v('ride-zip') };
+}
+function rideZipOk() { const r = rides(); return !(r.pickup || r.dropoff) || /^\d{5}$/.test(r.zip); }
+
+function updateRides() {
+  const r = rides();
+  document.getElementById('ride-zip-field').hidden = !(r.pickup || r.dropoff);
+  [['dropoff-field', 'time-dropoff', r.pickup], ['pickup-field', 'time-pickup', r.dropoff]].forEach(([field, time, driven]) => {
+    document.getElementById(field).hidden = driven;
+    if (driven) document.getElementById(time).value = '';
+  });
+  if (rideZipOk()) showErr('err-ride', false);
+  if ((r.pickup || r.dropoff) && rideZipOk()) loadRidePrice(r.zip);
+  updateEstimate();
+}
+['ride-pickup', 'ride-dropoff'].forEach(id => document.getElementById(id).addEventListener('change', updateRides));
+document.getElementById('ride-zip').addEventListener('input', updateRides);
+
+// Outside Nyack the booking script works out the price from the driving distance. Only the ZIP
+// code is sent. RIDE_QUOTES[zip] is 'loading' or { price, miles }; no price means we'll confirm it.
+const RIDE_QUOTES = {};
+function isLocalZip(zip) { return ((PRICES && PRICES.fees.localZips) || ['10960']).includes(zip); }
+
+async function loadRidePrice(zip) {
+  if (isLocalZip(zip) || RIDE_QUOTES[zip]) return;
+  RIDE_QUOTES[zip] = 'loading';
+  const stop = new AbortController();
+  const timeout = setTimeout(() => stop.abort(), 20000);
+  let quote = null;
+  try { quote = await (await fetch(ENDPOINT + '?action=ridePrice&zip=' + zip, { signal: stop.signal })).json(); } catch (e) {}
+  clearTimeout(timeout);
+  RIDE_QUOTES[zip] = quote && typeof quote.price === 'number' ? quote : {};
+  updateEstimate();
+}
+
+// The ride lines: { fees: priced ones, loading: price on its way, ask: true if we have to confirm it }.
+// A boarding stay has one trip each way. Daycare rides are charged for every day.
+function rideFees() {
+  const r = rides(), f = PRICES.fees, fees = [];
+  if (!(r.pickup || r.dropoff) || !rideZipOk()) return { fees, ask: false };
+  const local = isLocalZip(r.zip), quote = local ? { price: null } : RIDE_QUOTES[r.zip];
+  if (quote === 'loading') return { fees, ask: false, loading: true };
+  if (!local && !(quote && quote.price >= 0)) return { fees, ask: true };
+  const miles = quote.miles ? ', about ' + quote.miles + ' miles' : '';
+  const days = selectedService === 'boarding' ? 1 : getDaycareDates().length;
+  const line = (name, note, fee) => fees.push({ name, note: note + miles + (days > 1 ? ' \u00d7 ' + days + ' days \u00d7 ' + dollars(fee) : ''), amount: fee * days });
+  if (r.pickup) line('Pickup', 'We pick up your dog', local ? f.pickup : quote.price);
+  if (r.dropoff) line('Dropoff', 'We bring your dog home', local ? f.dropoff : quote.price);
+  return { fees, ask: false };
 }
 
 // The fees a boarding client's planned times would add, worded as on the invoice.
@@ -983,21 +1054,16 @@ function updateEstimate() {
   });
   if (est.fees.length) add(box, 'div', 'est-day', 'Based on your times');
   est.fees.forEach(r => addRow('', r));
+  if (est.ride.fees.length) add(box, 'div', 'est-day', 'Rides');
+  est.ride.fees.forEach(r => addRow('', r));
   const total = add(box, 'div', 'est-bar est-total');
   add(total, 'span', '', 'Estimated total'); add(total, 'b', '', dollars(est.total));
 
-  const f = PRICES.fees, note = add(box, 'div', 'est-note');
+  const note = add(box, 'div', 'est-note');
   if (est.groups.some(g => g.dayType === 'Holiday')) add(note, 'div', '', 'Holiday dates are ' + PRICES.holidayPercent + '% more than the standard rate.');
-  add(note, 'div', '', 'Added only if they apply:');
-  const list = add(note, 'ul');
-  add(list, 'li', '', 'We pick up your dog: $' + f.pickup + '. We drop off your dog: $' + f.dropoff + '. Prices may vary by distance.');
-  const pup = PRICES.prices[selectedService].Weekday.puppy, per = selectedService === 'boarding' ? ' a night' : ' a day';
-  add(list, 'li', '', 'Puppies under 1 year: $' + pup.first.rate + per + ' instead of $' + basePrice(selectedService) + ', or $' + pup.extra.rate + ' as an additional dog. We check this from your intake form.');
-  // Leave out the ones the client's times have already settled.
-  const boarding = selectedService === 'boarding', pickGiven = boarding && v('time-pickup');
-  if (!pickGiven) add(list, 'li', '', 'Late pickup: ' + f.late.map(t => t.window + ', $' + t.fee).join('; ') + '.');
-  if (boarding && !(pickGiven && v('time-dropoff'))) add(list, 'li', '', 'Day rate: $' + f.dayRate + ' if you collect your dog ' + f.dayRateHours + ' or more hours after your drop-off time.');
-  add(note, 'div', '', 'We\'ll confirm the final price' + (boarding ? ', based on your actual times.' : '.'));
+  if (est.ride.loading) add(note, 'div', '', 'Checking the price of your ride...');
+  if (est.ride.ask) add(note, 'div', '', 'Your ride isn\'t in this total. We\'ll confirm its price with you.');
+  add(note, 'div', '', 'This total is an estimate. Your final invoice may vary based on the services provided.');
 }
 
 // ── RETURNING CLIENTS ──
@@ -1090,6 +1156,9 @@ async function submitForm() {
     dates: dates,
     startDate: meet ? dates : boarding ? v('date-start') : getDaycareDates()[0],
     endDate: meet ? dates : boarding ? v('date-end') : getDaycareDates()[getDaycareDates().length - 1],
+    ridePickup: !meet && rides().pickup,
+    rideDropoff: !meet && rides().dropoff,
+    rideZip: !meet && (rides().pickup || rides().dropoff) ? v('ride-zip') : '',
     dropoffTime: boarding ? v('time-dropoff') : '',
     pickupTime: boarding ? v('time-pickup') : '',
     meetTime: meet ? v('meet-time') : '',
@@ -1133,6 +1202,7 @@ async function submitForm() {
     if (meet) rows.push(['When', when(dates, payload.meetTime)]); else rows.push(['Dates', dates]);
     if (payload.dropoffTime) rows.push(['Drop-off time', showTime(payload.dropoffTime)]);
     if (payload.pickupTime) rows.push(['Pick-up time', showTime(payload.pickupTime)]);
+    if (payload.rideZip) rows.push(['Ride', [payload.ridePickup ? 'Pickup' : '', payload.rideDropoff ? 'Dropoff' : ''].filter(t => t).join(' and ') + ', ZIP ' + payload.rideZip]);
     if (payload.traits) rows.push(['Good to know', payload.traits]);
     if (payload.notes) rows.push([meet ? 'About' : 'Notes', payload.notes]);
 
