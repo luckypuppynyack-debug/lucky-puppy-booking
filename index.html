@@ -94,8 +94,6 @@
   .btn-add-date:hover { background: var(--green-light); }
 
   /* Checkboxes */
-  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); cursor: pointer; }
-  .check input { width: 16px; height: 16px; accent-color: var(--green); flex-shrink: 0; }
 
   /* Date and time pickers, in the page's colors */
   .field select, .date-input { width: 100%; font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text); background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 9px 12px; outline: none; }
@@ -229,7 +227,7 @@
         <h3>Meet &amp; greet</h3>
         <div class="price">Free</div>
         <div class="per">30 minutes</div>
-        <div class="desc">Weekend mornings. We'll assess temperament and fit.</div>
+        <div class="desc">We'll assess temperament and fit.</div>
       </div>
       <p class="must-meet">* First-time clients must book a meet and greet before booking stays.</p>
       <div class="svc-card" id="card-daycare" onclick="chooseService('daycare')" role="button" tabindex="0">
@@ -361,8 +359,7 @@
         <textarea id="notes" placeholder="We'd love to know more about your pup! Personality, favorite things, and any allergies, medications or special needs..."></textarea>
       </div>
       <div id="send-home"><div id="send-extras">
-      <label class="check" style="margin-top:12px;"><input type="checkbox" id="remember" /> Remember my details on this device for next time</label>
-      <p class="est-note" style="padding:4px 0 0 24px;">Saves your name, phone, email and dogs' names in this browser only. Leave it unticked on a shared computer.</p>
+      <p class="est-note" style="padding:12px 0 0;">We'll save your contact details and dogs' names on this device to make your next booking faster.</p>
       <div class="err-global" id="err-global">Something went wrong. Please try again or email us at <a href="mailto:luckypuppynyack@gmail.com">luckypuppynyack@gmail.com</a>.</div>
       </div></div>
     </div>
@@ -628,6 +625,11 @@ function goTo(page) {
 
 // ── MEET & GREET FLOW ──
 const TRAITS = ['House trained', 'Reactivity', 'Anxiety', 'Stomach issues', 'Resource guarding'];
+// What a checkbox means, shown under it.
+const TRAIT_NOTES = {
+  'House trained': 'Trained to potty outside. Pee pads don\'t count.',
+  'Resource guarding': 'Growls or snaps over food, toys or favorite spots.',
+};
 let flowStep = 0, flowTimer = null, meetTraits = [[]];  // the ticked traits, one list per dog
 
 function startMeet() {
@@ -636,7 +638,7 @@ function startMeet() {
   showFlow(1);
 }
 
-// The contact boxes and "remember my details" are shared with the booking pages, so there is
+// The contact boxes and the note about saved details are shared with the booking pages, so there is
 // only one copy of each: it moves to whichever page is in use.
 function placeSharedFields(inFlow) {
   document.getElementById(inFlow ? 'owner-flow' : 'owner-home').append(document.getElementById('owner-fields'));
@@ -734,11 +736,11 @@ function fillTraits() {
       box.onchange = () => { meetTraits[i] = TRAITS.filter(t => t === trait ? box.checked : meetTraits[i].includes(t)); checkTraits(false); };
       label.append(box, trait);
       group.append(label);
-      if (trait === 'House trained') {
+      if (TRAIT_NOTES[trait]) {
         const note = document.createElement('p');
         note.className = 'trait-note';
-        note.innerHTML = 'Trained to potty outside. Pee pads don\'t count.';
-        note.id = 'house-note-' + i;
+        note.textContent = TRAIT_NOTES[trait];
+        note.id = 'trait-note-' + i + '-' + TRAITS.indexOf(trait);
         box.setAttribute('aria-describedby', note.id);
         group.append(note);
       }
@@ -1068,8 +1070,7 @@ function updateEstimate() {
 }
 
 // ── RETURNING CLIENTS ──
-// If the client ticks "Remember my details", keeps them in their own browser after they book
-// and fills them in when they type the same email there again. Details are never looked up online by email: this
+// Keeps the client's details in their own browser after they book (the form says so), and fills them in when they type the same email there again. Details are never looked up online by email: this
 // page is public, so that would show anyone a client's phone number.
 const SAVED_KEY = 'lp-clients-v1';
 
@@ -1077,11 +1078,10 @@ function savedClients() {
   try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || {}; } catch (e) { return {}; }
 }
 
-function saveOrForgetClient(p, dogNames) {
+function saveClient(p, dogNames) {
   try {
     const all = savedClients();
-    if (!document.getElementById('remember').checked) delete all[p.email.toLowerCase()];
-    else all[p.email.toLowerCase()] = { fname: p.firstName, lname: p.lastName, phone: p.phone, dogs: dogNames };
+    all[p.email.toLowerCase()] = { fname: p.firstName, lname: p.lastName, phone: p.phone, dogs: dogNames };
     localStorage.setItem(SAVED_KEY, JSON.stringify(all));
   } catch (e) {}
 }
@@ -1096,7 +1096,6 @@ function fillSavedClient() {
     while (document.querySelectorAll('.dog-card').length < c.dogs.length) addDog();
     document.querySelectorAll('.dog-name').forEach((el, i) => { el.value = c.dogs[i] || ''; });
   }
-  document.getElementById('remember').checked = true;
   document.getElementById('remembered').hidden = false;
 }
 ['input', 'change'].forEach(t => document.getElementById('email').addEventListener(t, fillSavedClient));
@@ -1110,7 +1109,6 @@ function forgetMe() {
   ['fname', 'lname', 'phone', 'email'].forEach(id => { document.getElementById(id).value = ''; });
   document.querySelectorAll('.dog-card').forEach((c, i) => { if (i) c.remove(); else c.querySelector('.dog-name').value = ''; });
   dogCount = 1;
-  document.getElementById('remember').checked = false;
   document.getElementById('remembered').hidden = true;
 }
 
@@ -1216,7 +1214,7 @@ async function submitForm() {
 
     if (meet) document.getElementById('confirm-title').textContent = 'We can\'t wait to meet ' + (dogNames.length === 1 ? dogNames[0] : 'your dogs') + '!';
     if (meet) document.getElementById('confirm-text').textContent = 'Thanks for reaching out. We\'ll confirm your meet & greet time within 24 hours.';
-    saveOrForgetClient(payload, dogNames);
+    saveClient(payload, dogNames);
     goTo(4);
   } catch(e) {
     showErr('err-global', true);
