@@ -40,11 +40,8 @@
   .page.active { display: block; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
   .first-time { text-align: center; font-size: 14px; line-height: 1.6; color: var(--green-dark); background: var(--green-light); border-radius: var(--radius-sm); padding: 12px 14px; }
-  .must-meet { grid-area: 2 / 1; text-align: center; font-size: 13px; line-height: 1.5; font-weight: 500; color: var(--green-dark); }
-  .first-time button { background: none; border: none; padding: 0; font: inherit; font-weight: 500; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-  #card-meet { position: relative; border-color: var(--green); }
-  .start-here { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); background: var(--green); color: #fff; font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
-  .svc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 8px; }
+  .first-time a { font-weight: 500; color: inherit; text-underline-offset: 3px; }
+  .svc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 8px; }
   .svc-card { border: 1.5px solid var(--border); border-radius: var(--radius); padding: 1.5rem 1.25rem; cursor: pointer; background: var(--card); transition: border-color .15s, background .15s; text-align: center; }
   .svc-card:hover { border-color: var(--green); }
   .svc-card.selected { border-color: var(--green); background: var(--green-light); }
@@ -195,8 +192,6 @@
     .svc-card .desc { grid-area: 2 / 2; }
     .svc-card .price { grid-area: 1 / 3; text-align: right; }
     .svc-card .per { grid-area: 2 / 3; text-align: right; margin: 0; align-self: start; }
-    .must-meet { grid-area: auto; text-align: left; margin: -4px 2px 6px; }
-    .start-here { left: 16px; transform: none; }
   }
 </style>
 </head>
@@ -221,15 +216,6 @@
   <!-- Page 1: Service -->
   <div class="page active" id="page-1">
     <div class="svc-grid">
-      <div class="svc-card" id="card-meet" onclick="startMeet()" role="button" tabindex="0">
-        <span class="start-here">* New? Start here</span>
-        <i class="ti ti-heart-handshake"></i>
-        <h3>Meet &amp; greet</h3>
-        <div class="price">Free</div>
-        <div class="per">30 minutes</div>
-        <div class="desc">We'll assess temperament and fit.</div>
-      </div>
-      <p class="must-meet">* First-time clients must book a meet and greet before booking stays.</p>
       <div class="svc-card" id="card-daycare" onclick="chooseService('daycare')" role="button" tabindex="0">
         <i class="ti ti-sun"></i>
         <h3>Daycare</h3>
@@ -245,11 +231,12 @@
         <div class="desc">Overnight stay - your dog joins our pack.</div>
       </div>
     </div>
+    <div class="first-time" style="margin-top:14px;">New here? <a href="?service=meet">Start with a free meet &amp; greet</a></div>
   </div>
 
   <!-- Page 2: Owner info -->
   <div class="page" id="page-2">
-    <div class="first-time">Haven't met us yet? <button type="button" onclick="startMeet()">Book your meet &amp; greet first</button></div>
+    <div class="first-time">Haven't met us yet? <a href="?service=meet">Book your meet &amp; greet first</a></div>
     <div class="form-card" id="owner-home"><div id="owner-fields">
       <div class="sec-label">Owner info</div>
       <div class="field">
@@ -390,7 +377,6 @@
           </div>
         </div>
         <div class="btn-row">
-          <button class="btn-back" onclick="goTo(1)">&larr; Back</button>
           <button class="btn-next" onclick="flowNext()">Continue &rarr;</button>
         </div>
       </div>
@@ -466,14 +452,14 @@
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js" integrity="sha384-5JqMv4L/Xa0hfvtF06qboNdhvuYXUku9ZrhZh3bSk8VXF0A/RuSLHpLsSV9Zqhl6" crossorigin="anonymous"></script>
 <script>
 const ENDPOINT = "https://script.google.com/macros/s/AKfycbz6FF4rMUkOAoyg90HWmuvdH1Mzxf0vZghmkSznk5PhXVvfj4ijRp6Iq8e1C8TDOHk9pA/exec";
-const SERVICES = ['daycare', 'boarding', 'meet'];
+const SERVICES = ['daycare', 'boarding'];
 let selectedService = null;
 let currentPage = 1;
 let dogCount = 1;
 
 function selectService(s) {
   selectedService = s;
-  SERVICES.forEach(name => document.getElementById('card-' + name).classList.toggle('selected', s === name));
+  document.querySelectorAll('.svc-card').forEach(card => card.classList.toggle('selected', card.id === 'card-' + s));
 }
 
 function chooseService(s) { selectService(s); goTo(2); }
@@ -603,7 +589,6 @@ function datesProblem() {
 }
 
 function goTo(page) {
-  if (page === 2 && selectedService === 'meet') { startMeet(); return; }
   if (page === 1 || page === 'meet') placeSharedFields(page === 'meet');
   if (page === 3 && !validatePage2()) return;
 
@@ -1223,9 +1208,11 @@ async function submitForm() {
   }
 }
 
-// A website button can open the form with a service already chosen, such as "?service=meet".
+// "?service=meet" is the meet & greet page. It's separate from booking: neither page switches to
+// the other except through a link. "?service=daycare" and "?service=boarding" skip the first page.
 const linkedService = new URLSearchParams(location.search).get('service');
-if (SERVICES.includes(linkedService)) { selectService(linkedService); goTo(2); }  // goTo(2) starts the meet & greet flow
+if (linkedService === 'meet') { document.title = 'Meet & greet with Lucky Puppy · Nyack, NY'; startMeet(); }
+else if (SERVICES.includes(linkedService)) chooseService(linkedService);
 </script>
 </body>
 </html>
