@@ -657,7 +657,8 @@ function startMeet() {
 const PUP_FRAME_MS = 95;
 // Each drawing: x, height off the ground, tilt (nose up is negative), back legs, front legs
 // (degrees, forward is positive), ear, tail, then anything else in the picture:
-//   mouth: 'frisbee' or 'bone'   nod: head down, in degrees   fade: how faint the things on the ground are
+//   mouth: 'frisbee' or 'bone'   nod: head down, in degrees   slide: how far the things on the ground have
+//   moved off to the left, as if we're following him
 //   frisbee, butterfly, bone: [x, y, turn]
 //   drop: head lowered   asleep: eyes closed, and how long for (drives the z's)
 //     dirt: a pile's height   dig: which spray of dirt
@@ -700,7 +701,7 @@ function pupBuriesBone() {
   const frames = [], X = 118, BONE = [X + 42, 92, 0], HOLE = PUP_HOLE, add = (pose, extra) => frames.push([...pose, extra]);
   // The butterfly leads the way in, then flutters off the other side by itself.
   const fly = () => { const i = frames.length; return [18 + i * 17, 34 + Math.sin(i * .9) * 10, i % 2 ? 12 : -10]; };
-  for (let i = 0; i < 8; i++) add([X - 176 + i * 22, ...PUP_BOUND[i % 4]], { bone: BONE, butterfly: fly(), fade: Math.min(1, (i + 1) / 4) });
+  for (let i = 0; i < 8; i++) add([X - 176 + i * 22, ...PUP_BOUND[i % 4]], { bone: [BONE[0] + 250 * (1 - i / 8) ** 1.5, BONE[1], 0], butterfly: fly() });
   add([X - 3, -2, -6, 30, 30, 30, -10], { bone: BONE, nod: 14, butterfly: fly() });  // what's this?
   for (let i = 0; i < 5; i++) add([X, 0, 0, 0, 0, 8, i % 2 ? 5 : -25], { bone: BONE, nod: 24, butterfly: fly() });
   add([X + 2, 1, 9, -8, 16, -10, -20], { bone: BONE, nod: 42, butterfly: fly() });
@@ -738,18 +739,29 @@ function pupSleeps() {
   return frames;
 }
 
-// How he leaves, from whatever he's doing: he runs off to the right with anything he's carrying and
-// hops over anything in the way, and what's left on the ground fades out behind him.
+// How he leaves, from whatever he's doing. We follow him as he runs, so anything on the ground slides
+// off to the left (he hops over it on the way). Once it's gone he pulls ahead and runs off to the
+// right, with anything he's carrying and the butterfly just in front.
 function pupLeaves([x, lift, , , , , , extra]) {
-  const { mouth, frisbee, bone, dirt, butterfly } = extra, frames = [], ground = { frisbee, bone, dirt }, block = dirt ? PUP_HOLE : frisbee && frisbee[1] > 80 ? frisbee[0] : null;
+  const { mouth, frisbee, bone, dirt, butterfly } = extra, frames = [], ground = { frisbee, bone, dirt };
+  const block = dirt ? PUP_HOLE : frisbee && frisbee[1] > 80 ? frisbee[0] : bone ? bone[0] : null;
+  let at = x, slide = 0, follow = 0;
+  const fly = () => {
+    if (!butterfly) return null;
+    const i = frames.length + 1, u = Math.min(1, i / 9), flutter = Math.sin(i * .9);
+    return [butterfly[0] + (at + 92 - butterfly[0]) * u, butterfly[1] + (32 - butterfly[1]) * u + flutter * 6 * u, flutter * 14];
+  };
   const wait = butterfly ? 4 : 1;  // the butterfly gets a head start
-  const fly = () => { const i = frames.length + 1; return butterfly && [butterfly[0] + i * 21, butterfly[1] - 20 * Math.sin(Math.min(1.6, i / 4)) + (i % 2) * 5, i % 2 ? 14 : -8]; };
   for (let i = 0; i < wait; i++) frames.push([x - i * .7, lift / 2, -i * 3, i * 8, i * 5, 15, i % 2 ? 5 : -25, { mouth, ...ground, nod: -i * 4, butterfly: fly() }]);
-  for (let i = 0, at = x + 12; at < 410; i++, at += 24) {
-    const pose = PUP_BOUND[i % 4], hop = block === null ? 0 : Math.max(0, 13 * (1 - ((at - block) / 48) ** 2));
-    frames.push([at, pose[0] + hop, ...pose.slice(1), { mouth, ...ground, butterfly: fly() }]);
+  for (let i = 0; at < 410; i++) {
+    const speed = Math.min(27, 13 + i * 5);
+    follow = block !== null && slide < block + 30 ? speed * .88 : follow * .55;
+    slide += follow;
+    at += speed - follow;
+    const pose = PUP_BOUND[i % 4], hop = block === null ? 0 : Math.max(0, 14 * (1 - ((at - block + slide) / 50) ** 2));
+    frames.push([at, pose[0] + hop, ...pose.slice(1), { mouth, ...ground, slide, butterfly: fly() }]);
   }
-  for (let i = 3; i > 0; i--) frames.push([500, 0, 0, 0, 0, 0, 0, { ...ground, fade: i / 4 }]);
+  for (let i = 0; i < 2; i++) frames.push([500, 0, 0, 0, 0, 0, 0, {}]);
   return frames;
 }
 
@@ -810,13 +822,13 @@ function pupDrawing(picture, frame) {
     const u = extra.asleep / 30 - i / 3, k = u % 1, s = 3 + k * 4, [a, b] = [x + 14 - k * 10 + Math.sin(k * 6) * 3, 52 - k * 40];
     return u < 0 ? '' : '<path class="wire" opacity="' + Math.min(1, 2.6 * Math.sin(Math.PI * k)).toFixed(2) + '" d="M' + at([a, b]) + 'h' + s.toFixed(1) + 'l' + (-s).toFixed(1) + ' ' + s.toFixed(1) + 'h' + s.toFixed(1) + '"/>';
   }).join('');
-  const faint = d => '<g opacity="' + (extra.fade || 1) + '">' + d + '</g>';
-  return spray + faint((extra.frisbee ? frisbee(extra.frisbee) : '') + (extra.bone ? bone(extra.bone) : '') +
+  const moving = d => '<g transform="translate(' + (-(extra.slide || 0)).toFixed(1) + ' 0)">' + d + '</g>';
+  return spray + moving((extra.frisbee ? frisbee(extra.frisbee) : '') + (extra.bone ? bone(extra.bone) : '') +
     (extra.bone && extra.dirt ? path('M180 98H226V112H180Z', 'paper') : '')) +
     far.map(d => path(d, 'pen')).join('') + path('M' + at(tail[0]) + 'Q' + at(tail[1]) + ' ' + at(tail[2]), 'pen tail') +
     near.map(d => path(d, 'edge')).join('') + near.map(d => path(d, 'paper')).join('') +
     (extra.mouth === 'frisbee' ? frisbee([...head([29, 5]), nod + tilt * .5]) : '') + path(face, 'pen') + path(ear, 'pen') + (extra.asleep ? path('M' + at(head([2, -4])) + 'Q' + at(head([5, -.5])) + ' ' + at(head([8, -4])), 'wire') : dot([5, -4], 1.7)) + dot([22, -1], 2.8) +
-    (extra.mouth === 'bone' ? bone([...head([21, 8]), nod + tilt * .5 - 8]) : '') + faint(pile) + (extra.butterfly ? butterfly(extra.butterfly) : '') + zs;
+    (extra.mouth === 'bone' ? bone([...head([21, 8]), nod + tilt * .5 - 8]) : '') + moving(pile) + (extra.butterfly ? butterfly(extra.butterfly) : '') + zs;
 }
 
 // Moves the story on to a screen's scene, starting from whatever the pup is doing now.
