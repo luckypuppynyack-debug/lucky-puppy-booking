@@ -156,7 +156,7 @@
   .flow-screen.seen .line, #flow-1.seen .line { animation-duration: .35s; animation-delay: 0s; }
   .flow-screen.leaving { opacity: 0; transform: translateY(-10px); transition: opacity .25s ease, transform .25s ease; }
   @keyframes lineIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-  .frisbee-dog { display: block; width: 100%; max-width: 360px; aspect-ratio: 360 / 102; margin: -1rem auto 1rem; overflow: hidden; }
+  .frisbee-dog { display: block; width: 100%; max-width: 360px; aspect-ratio: 360 / 102; margin: .25rem auto 1.1rem; overflow: hidden; }
   .frisbee-dog path, .frisbee-dog ellipse { fill: var(--bg); stroke: #3a3a37; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .frisbee-dog .edge { stroke-width: 4; }
   .frisbee-dog .paper { stroke: none; }
@@ -366,10 +366,10 @@
     <div class="flow-track"><div id="flow-progress"></div></div>
 
     <section class="flow-screen" id="flow-1">
-      <svg class="frisbee-dog" id="frisbee-dog" viewBox="0 -2 360 102" role="img" aria-label="Doodle of a dog catching a frisbee"></svg>
       <h2 class="line" tabindex="-1">Welcome to the pack!</h2>
-      <p class="lead line" style="--n:1">To start, we'd love to hear about your dog.</p>
-      <div class="line" style="--n:2">
+      <svg class="frisbee-dog line" style="--n:.35" id="frisbee-dog" viewBox="0 -2 360 102" role="img" aria-label="Doodle of a dog catching a frisbee"></svg>
+      <p class="lead line" style="--n:2">To start, we'd love to hear about your dog.</p>
+      <div class="line" style="--n:2.6">
         <div class="form-card">
           <div class="field">
             <label for="meet-dog-0">What's your dog's name? <span class="required">*</span></label>
@@ -631,8 +631,8 @@ function startMeet() {
 }
 
 // ── FRISBEE DOG ──
-// A small doodle of a chubby pup that catches a frisbee mid-jump, at the top of the first meet &
-// greet screen. Each line of PUP_FRAMES is one drawing, shown one after another like stop motion.
+// A small doodle of a chubby pup that catches a frisbee mid-jump, under "Welcome to the pack!" on the
+// first meet & greet screen. The lines after it wait until it's done (--n in the page). Each line of PUP_FRAMES is one drawing, shown one after another like stop motion.
 // It plays once and stops on the last one. Decoration only: nothing else depends on it.
 const PUP_FRAME_MS = 95;
 // Each drawing: x, height off the ground, tilt (nose up is negative), back legs, front legs
@@ -693,7 +693,8 @@ function playFrisbeeDog() {
     svg.innerHTML = pupDrawing(i);
     if (i < last) setTimeout(show, PUP_FRAME_MS, i + 1);
   };
-  show(matchMedia('(prefers-reduced-motion: reduce)').matches ? last : 0);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) show(last);
+  else setTimeout(show, 400, 0);  // just after the welcome starts to appear
 }
 
 // The contact boxes and the note about saved details are shared with the booking pages, so there is
