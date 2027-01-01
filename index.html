@@ -650,21 +650,20 @@ function startMeet() {
 // A stop motion doodle of a chubby pup that runs through the meet & greet screens. There is one
 // stage, which stays put while the words around it change, so the ground line never moves:
 //   1. He catches a frisbee.  2. A butterfly lands on his nose and the frisbee falls.
-//   3. He finds a bone, ignores the butterfly and buries the bone.  4. He mails a letter.
-//   5. On the thank-you screen he falls asleep with the butterfly on his nose.
+//   3. He finds a bone, ignores the butterfly and buries the bone.  4. He falls asleep and the
+//   butterfly lands on his nose. He sleeps on through the thank-you screen.
 // On every change of screen he runs off to the right (after the butterfly, if it's there), then
 // comes back in from the left. Decoration only: nothing else depends on it.
 const PUP_FRAME_MS = 95;
 // Each drawing: x, height off the ground, tilt (nose up is negative), back legs, front legs
 // (degrees, forward is positive), ear, tail, then anything else in the picture:
-//   mouth: 'frisbee', 'bone' or 'letter'   nod: head down, in degrees   fade: how faint the things on the ground are
-//   frisbee, butterfly, bone, letter: [x, y, turn]   mail: the mailbox, [door open 0-1, flag turn]
+//   mouth: 'frisbee' or 'bone'   nod: head down, in degrees   fade: how faint the things on the ground are
+//   frisbee, butterfly, bone: [x, y, turn]
 //   drop: head lowered   asleep: eyes closed, and how long for (drives the z's)
 //     dirt: a pile's height   dig: which spray of dirt
 const PUP_BOUND = [[3, -7, -10, 35, 15, 10], [9, 0, -50, 50, 40, 0], [4, 7, -35, 20, 50, 5], [0, 2, 30, -25, 15, 15]];
 const PUP_HOLE = 202;  // where he buries the bone
-const PUP_MAILBOX = 262;
-const PUP_SCENES = { 1: pupCatches(), 2: pupMeetsButterfly(), 3: pupBuriesBone(), 4: pupMailsLetter(), 5: pupSleeps() };
+const PUP_SCENES = { 1: pupCatches(), 2: pupMeetsButterfly(), 3: pupBuriesBone(), 4: pupSleeps() };
 
 function pupCatches() {
   return [
@@ -720,23 +719,6 @@ function pupBuriesBone() {
   return frames;
 }
 
-function pupMailsLetter() {
-  const frames = [], X = 180, add = (pose, extra) => frames.push([...pose, extra]), shut = [0, 95], open = [1, 95];
-  for (let i = 0; i < 10; i++) add([X - 220 + i * 22, ...PUP_BOUND[i % 4]], { mouth: 'letter', mail: shut, fade: Math.min(1, (i + 1) / 4) });
-  add([X - 2, 0, 3, 12, -10, 5, 0], { mouth: 'letter', mail: shut });
-  for (let i = 0; i < 4; i++) add([X, 0, 0, 0, 0, 0, i % 2 ? 5 : -25], { mouth: 'letter', mail: [[.3, .8, 1, 1][i], 95] });
-  // In goes the letter, and he nudges the door shut with his nose.
-  [[232, 2], [241, 6], [251, 10], [262, 12]].forEach(([at, lean]) => add([X + lean, 0, lean / 4, -lean, -lean, 5, -20], { letter: [at, 63, 0], mail: open }));
-  add([X + 6, 0, 0, 0, 0, 0, -10], { nod: 16, mail: open });
-  add([X + 12, 0, 3, -10, -10, 10, -20], { nod: 10, mail: [.5, 95] });
-  add([X + 15, 0, 4, -14, -14, 15, -25], { nod: 2, mail: shut });
-  add([X + 8, 0, 0, 0, 0, 5, -10], { mail: shut });
-  // Up goes the flag, and he's very pleased with himself.
-  [60, 15, -12, 5, 0].forEach((flag, i) => add([X + 2 - i, i === 1 ? 7 : i === 2 ? 5 : 0, i < 3 ? -6 : 0, 0, i === 1 || i === 2 ? 20 : 0, i === 2 ? 40 : 5, i % 2 ? 5 : -28], { nod: -6, mail: [0, flag] }));
-  for (let i = 0; i < 9; i++) add([X - 2, 0, 0, 0, 0, 0, i % 2 ? 5 : -28], { nod: i > 5 ? 0 : -6, mail: [0, 0] });
-  return frames;
-}
-
 function pupSleeps() {
   const frames = [], X = 142, NOSE = [X + 46, 71], add = (pose, extra) => frames.push([...pose, extra]);
   for (let i = 0; i < 8; i++) add([X - 176 + i * 22, ...PUP_BOUND[i % 4]], {});
@@ -745,21 +727,21 @@ function pupSleeps() {
   // Flops down for a rest.
   [[-2, 20, 24, 0], [-6, 45, 50, 10], [-11, 72, 76, 22], [-13, 88, 88, 32]].forEach(([lift, back, front, tail], i) => add([X, lift, 0, back, front, 0, tail], { nod: 5, drop: i * 2 }));
   const lie = (extra, up = 0) => add([X, -13 + up, 0, 88, 88, 0, 34], { nod: 5, drop: 7 + up, ...extra });
-  for (let i = 0; i < 3; i++) lie({});
-  // The butterfly comes back. This time he lets it stay.
-  for (let i = 0; i <= 18; i++) {
-    const left = 1 - i / 18;
-    lie({ butterfly: [NOSE[0] + 170 * left, NOSE[1] - 50 * left - 60 * left * (1 - left) + Math.sin(i * .8) * 7 * left, Math.sin(i * .8) * 18 * left] });
+  for (let i = 0; i < 6; i++) lie({});
+  // He nods off, then the butterfly comes back and settles on his nose.
+  const COMES = 28, LANDS = COMES + 22;
+  for (let i = 1; i <= 150; i++) {
+    const left = Math.max(0, (LANDS - i) / 22), sway = Math.sin(i * .8);
+    const butterfly = i < COMES ? null : [NOSE[0] + 170 * left, NOSE[1] - 50 * left - 60 * left * (1 - left) + sway * 7 * left, sway * 18 * left];
+    lie({ asleep: i, butterfly, calm: i > LANDS }, Math.floor(i / 9) % 2 * .8);
   }
-  for (let i = 0; i < 7; i++) lie({ butterfly: [...NOSE, 0], calm: true });
-  for (let i = 1; i <= 96; i++) lie({ butterfly: [...NOSE, 0], calm: true, asleep: i }, Math.floor(i / 9) % 2 * .8);
   return frames;
 }
 
 // How he leaves, from whatever he's doing: he runs off to the right with anything he's carrying and
 // hops over anything in the way, and what's left on the ground fades out behind him.
 function pupLeaves([x, lift, , , , , , extra]) {
-  const { mouth, frisbee, bone, dirt, butterfly, mail, letter } = extra, frames = [], ground = { frisbee, bone, dirt, mail, letter }, block = dirt ? PUP_HOLE : frisbee && frisbee[1] > 80 ? frisbee[0] : null;
+  const { mouth, frisbee, bone, dirt, butterfly } = extra, frames = [], ground = { frisbee, bone, dirt }, block = dirt ? PUP_HOLE : frisbee && frisbee[1] > 80 ? frisbee[0] : null;
   const wait = butterfly ? 4 : 1;  // the butterfly gets a head start
   const fly = () => { const i = frames.length + 1; return butterfly && [butterfly[0] + i * 21, butterfly[1] - 20 * Math.sin(Math.min(1.6, i / 4)) + (i % 2) * 5, i % 2 ? 14 : -8]; };
   for (let i = 0; i < wait; i++) frames.push([x - i * .7, lift / 2, -i * 3, i * 8, i * 5, 15, i % 2 ? 5 : -25, { mouth, ...ground, nod: -i * 4, butterfly: fly() }]);
@@ -774,7 +756,8 @@ function pupLeaves([x, lift, , , , , , extra]) {
 function pupDrawing(picture, frame) {
   const [x, lift, tilt, back, front, earTilt, tailTilt, extra] = picture, rad = Math.PI / 180;
   const nod = extra.nod || 0;
-  if (extra.asleep) frame = Math.floor(frame / 5);  // everything's calmer now
+  const flap = extra.calm ? Math.floor(frame / 5) : frame;  // the butterfly's wings slow down once it lands
+  if (extra.asleep) frame = Math.floor(frame / 5);  // and his outline hardly stirs
   const turn = ([px, py], deg, [ox, oy]) => {
     const c = Math.cos(deg * rad), s = Math.sin(deg * rad);
     return [ox + px * c - py * s, oy + px * s + py * c];
@@ -804,22 +787,9 @@ function pupDrawing(picture, frame) {
     return path(bar, 'edge') + ends('edge') + path(bar, 'paper') + ends('paper');
   };
   const butterfly = ([a, b, deg]) => {
-    const open = (extra.calm && !extra.asleep ? Math.floor(frame / 4) : frame) % 2 ? 1 : .6, on = p => turn([p[0] * open, p[1]], deg, [a, b]);
+    const open = flap % 2 ? 1 : .6, on = p => turn([p[0] * open, p[1]], deg, [a, b]);
     const wings = [-1, 1].map(s => path(shape([[0, 1], [s * 3, 7], [s * 8, 6], [s * 8, 1]].map(on), 3), 'pen') + path(shape([[0, 1], [s * 3, -8], [s * 11, -9], [s * 10, 1]].map(on), 4), 'pen')).join('');
     return wings + path('M' + at(turn([0, 5], deg, [a, b])) + 'L' + at(turn([0, -5], deg, [a, b])) + 'L' + at(turn([-3, -10], deg, [a, b])) + 'M' + at(turn([0, -5], deg, [a, b])) + 'L' + at(turn([3, -10], deg, [a, b])), 'wire');
-  };
-
-  const letter = ([a, b, deg]) => {
-    const on = p => turn(p, deg, [a, b]);
-    return path(shape([[-9, -6], [9, -6], [9, 6], [-9, 6]].map(on), 1), 'pen') + path('M' + [[-8, -5], [0, 1.5], [8, -5]].map(p => at(on(p))).join('L'), 'wire');
-  };
-  const mailbox = ([door, flag]) => {
-    const on = ([a, b]) => [PUP_MAILBOX + a, 62 + b], box = pts => 'M' + pts.map(p => at(on(p))).join('L');
-    const hinge = [-17, 12], lid = turn([0, -19], -door * 105, hinge), pole = p => turn(p, flag, [7, 1]);
-    return path(box([[-3, 12], [-3, 35], [3, 35], [3, 12]]) + 'Z', 'pen') +
-      path('M' + at(on([-17, 12])) + 'L' + at(on([-17, -5])) + 'Q' + at(on([-17, -13])) + ' ' + at(on([-9, -13])) + 'L' + at(on([9, -13])) + 'Q' + at(on([17, -13])) + ' ' + at(on([17, -5])) + 'L' + at(on([17, 12])) + 'Z', 'pen') +
-      (door ? path(box([hinge, lid]), 'pen tail') : '') +
-      path(box([[0, 0], [0, -24], [10, -24], [10, -16], [0, -16]].map(pole)), 'pen');
   };
 
   // Body and near legs share one outline: edges first, then the insides on top.
@@ -842,18 +812,17 @@ function pupDrawing(picture, frame) {
   }).join('');
   const faint = d => '<g opacity="' + (extra.fade || 1) + '">' + d + '</g>';
   return spray + faint((extra.frisbee ? frisbee(extra.frisbee) : '') + (extra.bone ? bone(extra.bone) : '') +
-    (extra.bone && extra.dirt ? path('M180 98H226V112H180Z', 'paper') : '') +
-    (extra.letter ? letter(extra.letter) : '') + (extra.mail ? mailbox(extra.mail) : '')) +
+    (extra.bone && extra.dirt ? path('M180 98H226V112H180Z', 'paper') : '')) +
     far.map(d => path(d, 'pen')).join('') + path('M' + at(tail[0]) + 'Q' + at(tail[1]) + ' ' + at(tail[2]), 'pen tail') +
     near.map(d => path(d, 'edge')).join('') + near.map(d => path(d, 'paper')).join('') +
     (extra.mouth === 'frisbee' ? frisbee([...head([29, 5]), nod + tilt * .5]) : '') + path(face, 'pen') + path(ear, 'pen') + (extra.asleep ? path('M' + at(head([2, -4])) + 'Q' + at(head([5, -.5])) + ' ' + at(head([8, -4])), 'wire') : dot([5, -4], 1.7)) + dot([22, -1], 2.8) +
-    (extra.mouth === 'letter' ? letter([...head([29, 5]), nod + tilt * .5]) : '') + (extra.mouth === 'bone' ? bone([...head([21, 8]), nod + tilt * .5 - 8]) : '') + faint(pile) + (extra.butterfly ? butterfly(extra.butterfly) : '') + zs;
+    (extra.mouth === 'bone' ? bone([...head([21, 8]), nod + tilt * .5 - 8]) : '') + faint(pile) + (extra.butterfly ? butterfly(extra.butterfly) : '') + zs;
 }
 
 // Moves the story on to a screen's scene, starting from whatever the pup is doing now.
 let pupTimer = null, pupNow = null;
-function playPup(scene) {
-  const stage = document.getElementById('pup-stage'), next = PUP_SCENES[scene];
+function playPup(scene, sameSpot) {
+  const stage = document.getElementById('pup-stage'), next = sameSpot || PUP_SCENES[scene];
   const show = (frames, i) => {
     pupNow = frames[i];
     stage.innerHTML = pupDrawing(pupNow, i);
@@ -861,12 +830,13 @@ function playPup(scene) {
   };
   clearTimeout(pupTimer);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return show(next.slice(-1), 0);
-  const onStage = pupNow && pupNow[0] > -30 && pupNow[0] < 400;
+  const onStage = pupNow && !sameSpot && pupNow[0] > -30 && pupNow[0] < 400;
   const frames = pupNow ? [...(onStage ? pupLeaves(pupNow) : []), ...next] : next;
   pupTimer = setTimeout(show, pupNow ? 60 : 400, frames, 0);  // the first time, wait for the welcome to appear
 }
 
-// The thank-you screen keeps the same stage in the same place, so he runs off one and onto the other.
+// The thank-you screen keeps the same stage in the same place, so he sleeps right through the
+// change. If he'd finished dreaming, he starts again.
 function showMeetThanks() {
   const box = document.querySelector('#page-4 .confirm'), stage = document.querySelector('.frisbee-dog');
   box.classList.add('with-pup');
@@ -874,7 +844,8 @@ function showMeetThanks() {
   box.prepend(document.querySelector('.flow-track'));
   document.getElementById('confirm-title').after(stage);
   goTo(4);
-  playPup(5);
+  const nap = PUP_SCENES[4];
+  if (pupNow === nap[nap.length - 1]) playPup(4, nap.slice(-90));  // the z's repeat every 30 drawings
 }
 
 // Glides back to the top of the page, and says when it's there.
