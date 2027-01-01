@@ -675,14 +675,14 @@ function pupDrawing(frame) {
   // Body and near legs share one outline: edges first, then the insides on top.
   const near = [shape([[-23, -10], [22, -11], [23, 9], [-22, 10]].map(body), 9), leg([-15, 6], back), leg([14, 6], front)];
   const far = [leg([-8, 5], back + 12), leg([20, 5], front + 12)];
-  const tail = [[-21, -5], [-32, -13]].map(p => body(turn([p[0] + 21, p[1] + 5], -tailTilt, [-21, -5])));
+  const tail = [[-21, -5], [-32, -5], [-32, -17]].map(p => body(turn([p[0] + 21, p[1] + 5], -tailTilt, [-21, -5])));
   const face = shape([[-13, -13], [9, -13], [12, -4], [23, -3], [23, 8], [8, 11], [-12, 10]].map(head), 7);
   const ear = shape([[-4, -2], [4, -2], [5, 15], [-6, 15]].map(p => head(turn(p, earTilt, [-7, -9]))), 4.5);
   const [fx, fy] = disc || head([29, 5]);
   const frisbee = '<ellipse class="pen" rx="11" ry="3.2" transform="translate(' + fx.toFixed(1) + ' ' + fy.toFixed(1) + ') rotate(' + (disc ? -5 : tilt * .5) + ')"/>';
   const dot = (p, r) => { const [a, b] = head(p); return '<circle class="ink" cx="' + a.toFixed(1) + '" cy="' + b.toFixed(1) + '" r="' + r + '"/>'; };
 
-  return path('M8 97H352', 'pen') + far.map(d => path(d, 'pen')).join('') + path('M' + tail.map(at).join('L'), 'pen') +
+  return path('M8 97H352', 'pen') + far.map(d => path(d, 'pen')).join('') + path('M' + at(tail[0]) + 'Q' + at(tail[1]) + ' ' + at(tail[2]), 'pen') +
     near.map(d => path(d, 'edge')).join('') + near.map(d => path(d, 'paper')).join('') +
     frisbee + path(face, 'pen') + path(ear, 'pen') + dot([5, -4], 1.7) + dot([22, -1], 2.8);
 }
