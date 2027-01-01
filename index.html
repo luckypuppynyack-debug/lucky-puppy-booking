@@ -156,10 +156,9 @@
   .flow-screen.seen .line, #flow-1.seen .line { animation-duration: .35s; animation-delay: 0s; }
   .flow-screen.leaving { opacity: 0; transform: translateY(-10px); transition: opacity .25s ease, transform .25s ease; }
   @keyframes lineIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-  .frisbee-dog { display: block; width: 100%; max-width: 480px; aspect-ratio: 480 / 200; margin: -1.5rem auto 1rem; overflow: hidden; }
-  .frisbee-dog .pencil { fill: none; stroke: #3a3a37; stroke-linecap: round; stroke-linejoin: round; }
-  .frisbee-dog .faint { opacity: .35; }
-  .frisbee-dog .paper { fill: var(--bg); }
+  .frisbee-dog { display: block; width: 100%; max-width: 480px; aspect-ratio: 480 / 180; margin: -1.25rem auto 1rem; overflow: hidden; }
+  .frisbee-dog path, .frisbee-dog ellipse { fill: var(--bg); stroke: #3a3a37; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .frisbee-dog path:not([d$="Z"]) { fill: none; }
   .frisbee-dog .ink { fill: #3a3a37; }
   .traits { display: grid; gap: 8px; }
   .times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -366,7 +365,7 @@
     <div class="flow-track"><div id="flow-progress"></div></div>
 
     <section class="flow-screen" id="flow-1">
-      <svg class="frisbee-dog" id="frisbee-dog" viewBox="0 -22 480 200" role="img" aria-label="Pencil sketch of a dog catching a frisbee"></svg>
+      <svg class="frisbee-dog" id="frisbee-dog" viewBox="0 -6 480 180" role="img" aria-label="Doodle of a dog catching a frisbee"></svg>
       <h2 class="line" tabindex="-1">Welcome to the pack!</h2>
       <p class="lead line" style="--n:1">To start, we'd love to hear about your dog.</p>
       <div class="line" style="--n:2">
@@ -631,119 +630,115 @@ function startMeet() {
 }
 
 // ── FRISBEE DOG ──
-// A pencil-sketch dog that chases a frisbee and catches it mid-jump, at the top of the first
-// meet & greet screen. Each line of DOG_FRAMES is one drawing, shown one after another like stop
-// motion. It plays once and stops on the last one. Decoration only: nothing else depends on it.
-const DOG_FRAME_MS = 115;
-// Leg angles are degrees from straight down, positive = forward. "f" front and "h" back legs,
-// nearest the viewer first; "s" stretches the body, "a" arches the back, "r" tips the nose up (-).
-const DOG_RUN = [
-  { y: 112, r: 4, s: -7, a: -6, n: 8, ear: 35, tail: 20, f: [[-35, -75], [-15, -60]], h: [[65, 5, 45], [50, -10, 30]] },
-  { y: 110, r: -5, s: 0, a: -1, n: 2, ear: 48, tail: 5, f: [[55, 15], [75, 50]], h: [[30, -35, 5], [15, -50, -15]] },
-  { y: 104, r: -3, s: 8, a: 2, n: 6, ear: 62, tail: -8, f: [[72, 62], [58, 45]], h: [[-35, -72, -60], [-20, -62, -50]] },
-  { y: 111, r: 6, s: 2, a: 0, n: -4, ear: 50, tail: 10, f: [[12, 2], [-10, -30]], h: [[-10, -75, -65], [5, -70, -55]] },
-];
-const DOG_FRAMES = [
-  ...Array.from({ length: 10 }, (_, i) => ({ ...DOG_RUN[i % 4], x: -60 + i * 31, disc: [44 + i * 31, 54 - 24 * Math.sin(i / 10 * 2.2), -8 + (i % 2) * 6] })),
-  { x: 244, y: 121, r: -8, s: -6, a: -5, n: -8, ear: 15, tail: 15, f: [[20, -12], [5, -25]], h: [[65, -50, 35], [50, -60, 25]], disc: [356, 29, -5] },
-  { x: 264, y: 97, r: -36, s: 7, a: 2, n: 0, ear: 50, tail: -5, f: [[45, -25], [30, -45]], h: [[5, -15, -5], [-8, -28, -15]], disc: [376, 20, 3] },
-  { x: 288, y: 75, r: -32, s: 9, a: 2, n: 2, ear: 50, tail: -12, jaw: 20, f: [[60, 5], [45, -20]], h: [[-25, -50, -40], [-12, -38, -30]], disc: [392, 14, -6] },
-  { x: 303, y: 66, r: -22, s: 6, a: 0, n: -2, ear: 62, tail: -20, jaw: 6, f: [[65, 10], [50, -15]], h: [[-15, -60, -45], [0, -50, -35]], disc: 1 },
-  { x: 303, y: 66, r: -20, s: 6, a: 0, n: -2, ear: 58, tail: -24, jaw: 6, f: [[65, 12], [50, -13]], h: [[-15, -62, -45], [0, -52, -35]], disc: 1 },
-  { x: 316, y: 73, r: -4, s: 2, a: -2, n: 2, ear: 65, tail: -25, jaw: 6, f: [[50, 15], [35, -5]], h: [[20, -50, -10], [32, -40, 0]], disc: 1 },
-  { x: 326, y: 97, r: 12, s: 2, a: -2, n: -8, ear: 68, tail: -30, jaw: 6, f: [[25, 15], [10, 2]], h: [[35, -40, 0], [45, -30, 10]], disc: 1 },
-  { x: 334, y: 119, r: 8, s: -3, a: -4, n: 4, ear: 20, tail: -10, jaw: 6, f: [[-38, 28], [-45, 20]], h: [[60, -45, 25], [50, -52, 18]], disc: 1 },
-  ...[-38, -14, -42, -16, -40, -22].map((tail, i) => ({ x: 338, y: i ? 110 : 113, r: 2, s: -1, a: 0, n: i ? -14 : -6, ear: i ? 0 : 10, tail: tail, jaw: 6, f: [[-12, 6], [-2, 12]], h: [[28, -36, 6], [16, -42, -2]], disc: 1 })),
+// A straight-line doodle of a dog that chases a frisbee and catches it mid-jump, at the top of the
+// first meet & greet screen. It plays once and stops with the frisbee in the dog's mouth.
+// Decoration only: nothing else depends on it.
+const DOG = {
+  GROUND: 166, LEG: 50, START: -130,
+  STRIDE: 132, STRIDE_TIME: .62, STRIDES: 3,  // how far and how long (seconds) each bound is
+  CATCH: .49, END: 2.5,                       // seconds after the run ends
+};
+DOG.RUN = DOG.STRIDE_TIME * DOG.STRIDES;
+
+// A pose is a list of numbers: x, height off the ground, tilt (nose up is negative), body length,
+// arch of the back, head tilt, ear, tail, then how far each paw is from x, and off the ground:
+// near back, far back, near front, far front.
+function dogRunPose(t) {
+  const wave = (at, times = 1) => Math.cos(2 * Math.PI * times * (t / DOG.STRIDE_TIME - at));
+  const x = DOG.START + DOG.STRIDE * t / DOG.STRIDE_TIME, length = 56 + 10 * wave(.42);
+  const paw = (lands, hip, ahead) => {
+    const p = (((t / DOG.STRIDE_TIME - lands) % 1) + 1) % 1, down = .36, reach = DOG.STRIDE * down;
+    if (p < down) return [hip + reach * ahead - DOG.STRIDE * p, 0];  // planted: the body passes over it
+    const u = (p - down) / (1 - down), speed = -DOG.STRIDE * (1 - down) * .9;
+    return [hip - reach * (1 - ahead) + reach * (3 * u * u - 2 * u * u * u) + speed * (2 * u * u * u - 3 * u * u + u), 19 * Math.sin(Math.PI * u) ** 1.2];
+  };
+  return [x, 44 + 4 * wave(.43, 2), 6 * wave(.68), length, 5 * wave(.92), 0, 35 + 18 * wave(.55), 8 * wave(.2),
+    ...paw(0, -length / 2, .36), ...paw(.1, -length / 2, .36), ...paw(.5, length / 2, .72), ...paw(.6, length / 2, .72)];
+}
+
+// The jump: [seconds after the run, pose]. Poses in between are worked out.
+const DOG_JUMP = [
+  [.12, [284, 36, -12, 48, 6, -4, 20, 5, -12, 0, -4, 0, 34, 22, 25, 17]],
+  [.26, [301, 66, -40, 60, 0, 4, 40, -5, -30, 0, -22, 0, 42, 42, 32, 36]],
+  [.49, [330, 96, -25, 66, -1, 0, 55, -18, -66, 46, -54, 40, 56, 84, 46, 74]],
+  [.70, [350, 82, -2, 58, 2, 0, 65, -30, -36, 40, -26, 37, 48, 44, 38, 40]],
+  [.89, [362, 51, 11, 54, 3, -4, 55, -30, -28, 23, -18, 20, 34, 0, 26, 2]],
+  [1.06, [367, 38, 4, 52, 4, 0, 10, -5, -25, 0, -16, 0, 28, 0, 19, 0]],
+  [1.28, [368, 51, 0, 56, 0, -4, -4, -20, -28, 0, -19, 0, 30, 0, 21, 0]],
+  [1.5, [368, 50, 0, 56, 0, -4, 2, -20, -28, 0, -19, 0, 30, 0, 21, 0]],
+  [3, [368, 50, 0, 56, 0, -4, 2, -20, -28, 0, -19, 0, 30, 0, 21, 0]],
 ];
 
-function dogDrawing(frame) {
-  const p = DOG_FRAMES[frame], rad = Math.PI / 180;
-  let seed = frame * 97 + 13;  // the same wobble every time, different in each drawing
-  const wobble = n => { seed = (seed * 16807 + 11) % 2147483647; return (seed / 2147483647 - .5) * 2 * n; };
-  const turn = ([x, y], deg, [ox, oy] = [0, 0]) => {
+function dogPose(t) {
+  if (t <= DOG.RUN) return dogRunPose(t);
+  const keys = [[-.06, dogRunPose(DOG.RUN - .06)], [0, dogRunPose(DOG.RUN)], ...DOG_JUMP], after = t - DOG.RUN;
+  const i = Math.max(1, keys.findIndex(k => k[0] > after) - 1);
+  const [a, b, c, d] = [keys[i - 1], keys[i], keys[i + 1], keys[i + 2] || keys[i + 1]], gap = c[0] - b[0], u = (after - b[0]) / gap;
+  const pose = b[1].map((from, n) => {
+    const to = c[1][n], out = (to - a[1][n]) / (c[0] - a[0]) * gap, into = (d[1][n] - from) / ((d[0] - b[0]) || 1) * gap;
+    return (2 * u ** 3 - 3 * u * u + 1) * from + (u ** 3 - 2 * u * u + u) * out + (3 * u * u - 2 * u ** 3) * to + (u ** 3 - u * u) * into;
+  });
+  const wag = Math.max(0, Math.min(1, (after - 1.1) * 5, (DOG.END - after) * 4));
+  pose[7] += 20 * wag * Math.sin(after * 20);
+  return pose;
+}
+
+function dogDrawing(t) {
+  const [x, height, tilt, length, arch, nod, earTilt, tailTilt, ...paws] = dogPose(t), rad = Math.PI / 180;
+  const turn = ([px, py], deg, [ox, oy]) => {
     const c = Math.cos(deg * rad), s = Math.sin(deg * rad);
-    return [ox + x * c - y * s, oy + x * s + y * c];
+    return [ox + px * c - py * s, oy + px * s + py * c];
   };
-  const place = pt => turn(pt, p.r, [p.x, p.y]);
-  // A smooth hand-drawn line through the points.
-  const curve = (pts, closed, shake = 0) => {
-    const q = pts.map(([x, y]) => [x + wobble(shake), y + wobble(shake)]), n = q.length;
-    const at = i => closed ? q[(i + n) % n] : q[Math.max(0, Math.min(n - 1, i))], f = v => v.toFixed(1);
-    let d = 'M' + f(q[0][0]) + ' ' + f(q[0][1]);
-    for (let i = 0; i < (closed ? n : n - 1); i++) {
-      const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-      d += 'C' + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]].map(f).join(' ');
-    }
-    return d + (closed ? 'Z' : '');
-  };
-  const line = (pts, w = 1.3, closed) => '<path class="pencil" stroke-width="' + w + '" d="' + curve(pts, closed, .5) + '"/>';
-  // Overlapping shapes drawn as one outline: every edge first, then the insides on top.
-  const solid = shapes => shapes.map(s => '<path class="pencil" stroke-width="3" d="' + curve(s, true, .5) + '"/><path class="pencil faint" stroke-width="3.6" d="' + curve(s, true, 1.3) + '"/>').join('') +
-    shapes.map(s => '<path class="paper" d="' + curve(s, true) + '"/>').join('');
-  // A limb: a tapering outline around a chain of joints.
-  const limb = (pts, widths) => {
-    const side = k => pts.map((pt, i) => {
-      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      return [pt[0] - (b[1] - a[1]) / l * widths[i] * k, pt[1] + (b[0] - a[0]) / l * widths[i] * k];
-    });
-    return [...side(1), ...side(-1).reverse()];
-  };
-  const leg = (from, angles, lengths, widths) => {
-    const pts = [from];
-    angles.forEach((a, i) => { const [x, y] = pts[i]; pts.push([x + Math.sin(a * rad) * lengths[i], y + Math.cos(a * rad) * lengths[i]]); });
-    const end = pts[pts.length - 1], tilt = -angles[angles.length - 1] * .8;
-    const paw = [[-4, -4], [3, -4], [8, 0], [7, 3.5], [-3, 3.5]].map(c => turn(c, tilt, end));
-    return [limb(pts, widths), paw].map(s => s.map(place));
-  };
-  const S = 30 + p.s, H = -32 - p.s, up = p.a;
-  const front = (a, dx) => leg([S - 4 + dx, 6], a, [20, 23], [9, 5, 3.4]);
-  const back = (a, dx) => leg([H + 2 + dx, 2], a, [21, 20, 15], [12, 7, 3.8, 3.2]);
+  // The lines shift slightly a few times a second, like a doodle being redrawn.
+  let seed = Math.floor(t * 7) * 97 + 13;
+  const shaky = () => { seed = (seed * 16807 + 11) % 2147483647; return (seed / 2147483647 - .5) * 1.1; };
+  const line = (pts, closed) => '<path d="M' + pts.map(([a, b]) => (a + shaky()).toFixed(1) + ' ' + (b + shaky()).toFixed(1)).join('L') + (closed ? 'Z' : '') + '"/>';
+  const dot = ([a, b], r) => '<circle class="ink" cx="' + a.toFixed(1) + '" cy="' + b.toFixed(1) + '" r="' + r + '"/>';
 
-  const torso = [[H - 13, -2], [H - 4, -14], [-4, -14 + up], [S - 6, -18], [S + 10, -12], [S + 15, 3], [S + 4, 17], [S - 18, 17], [-6, 11 + up * .6], [H + 6, 10], [H - 8, 10]].map(place);
-  const headAt = turn([25, -25], p.n, [S, -6]);
-  const neck = limb([[S - 2, -4], [(S + headAt[0]) / 2 + 1, (headAt[1] - 6) / 2], [headAt[0] - 2, headAt[1] + 1]], [15, 11.5, 9]).map(place);
-  const level = -p.r * .55 + p.n * .5;  // the head stays more level than the body
-  const head = pt => place(turn(pt, level, headAt));
-  const jawTurn = p.jaw || 0, jaw = pt => head(turn(pt, jawTurn, [4, 5]));
-  const skull = [[-12, 1], [-9, -10], [1, -14], [10, -10], [15, -4], [26, -3], [30, 0], [28, 5], [16, 7], [4, 11], [-7, 10]].map(head);
-  const chin = [[-2, -2], [10, 0], [21, 0], [22, 3], [10, 6], [-1, 5]].map(jaw);
-  const tail = limb([[0, 0], [-13, -3], [-25, -10], [-34, -21]].map(c => turn(c, -p.tail - 12, [H - 9, -6])), [4.5, 4.2, 3.4, 1]).map(place);
-  const ear = [[-2, -2], [4, 1], [5, 11], [1, 20], [-5, 20], [-8, 11], [-7, 2]].map(c => head(turn(c, p.ear + 6, [-4, -9])));
+  const body = pt => turn(pt, tilt, [x, DOG.GROUND - height]), half = length / 2;
+  const level = tilt * .35 + nod, neck = body([half + 1, -7]);
+  const head = pt => turn(pt, level, turn([15, -19], tilt * .6, neck));
+  const mouth = head([26, 4]);
 
-  const disc = ([x, y, tilt]) => {
-    const ring = (w, h, dy) => Array.from({ length: 10 }, (_, i) => turn([Math.cos(i * .2 * Math.PI) * w, Math.sin(i * .2 * Math.PI) * h + dy], tilt, [x, y]));
-    return solid([ring(19, 5, 0)]) + line(ring(12, 2.4, -1), 1, true);
+  // Two straight lines from the body to the paw. Back legs bend backward, front legs forward.
+  const leg = (from, px, lift, bend) => {
+    let to = [x + px, DOG.GROUND - Math.max(0, lift)], dx = to[0] - from[0], dy = to[1] - from[1], far = Math.hypot(dx, dy);
+    if (far > DOG.LEG) { to = [from[0] + dx * DOG.LEG / far, from[1] + dy * DOG.LEG / far]; dx = to[0] - from[0]; dy = to[1] - from[1]; far = DOG.LEG; }
+    const out = Math.sqrt(DOG.LEG ** 2 - far ** 2) / 2 * bend;
+    return line([from, [from[0] + dx / 2 + dy / far * out, from[1] + dy / 2 - dx / far * out], to]);
   };
-  const held = p.disc === 1;
-  const mouth = head([33, 6]);
-  const nose = [[25, -4], [30, -3], [30.5, 1], [26, 1]].map(head), eye = head([9, -5]);
+  const hip = body([-half + 3, 2]), shoulder = body([half - 2, 2]);
+  const legs = leg(hip, paws[0], paws[1], -1) + leg(hip, paws[2], paws[3], -1) + leg(shoulder, paws[4], paws[5], 1) + leg(shoulder, paws[6], paws[7], 1);
+  const tail = line([body([-half - 3, -7]), turn([-24, -12], tilt - tailTilt, body([-half - 3, -7]))]);
+  const outline = line([body([-half - 4, -8]), body([0, -9 - arch]), body([half - 3, -11]), head([-8, -5]), head([-1, -11]), head([8, -9]),
+    head([25, 0]), head([24, 6]), head([3, 8]), body([half + 8, 3]), body([half - 4, 10]), body([-half + 12, 5 - arch * .6]), body([-half - 2, 7])], true);
+  const ear = line([[-3, -1], [-3, 15], [5, 1]].map(p => turn(p, earTilt, head([-3, -8]))), true);
 
-  const far = [...front(p.f[1], 7), ...back(p.h[1], 7)];
-  const shade = [0, 1, 2, 3].map(i => line([[S - 14 - i * 8, 7 + i * .3], [S - 19 - i * 8, 13 - i * .9]].map(place), .9)).join('');
-  const marks = line([[H + 13, -5], [H + 17, 4], [H + 12, 13]].map(place), 1.2) + line([[S - 14, -3], [S - 15, 5], [S - 11, 12]].map(place), 1.1) + shade;
-  const shadowSize = Math.max(18, 62 - (112 - p.y) * .7);
-  const ground = line([[18, 166], [130, 167], [260, 165.5], [380, 167], [462, 166]], 1.1) +
-    [0, 1, 2].map(i => line([[p.x - shadowSize + i * 9, 169 + i * 3], [p.x + shadowSize - i * 12, 169 + i * 3]], .8)).join('') +
-    [60, 205, 418].map(x => line([[x, 166], [x - 3, 159]], 1) + line([[x + 3, 166], [x + 4, 157]], 1) + line([[x + 6, 166], [x + 10, 160]], 1)).join('');
-  // Little speed lines behind the dog while it's running.
-  const speed = frame < 10 ? [0, 1, 2].map(i => line([[p.x - 78 - i * 5, p.y - 16 + i * 15], [p.x - 100 - i * 9 + wobble(6), p.y - 16 + i * 15]], 1)).join('') : '';
-  // A burst around the frisbee on the catch.
-  const pop = frame === 13 || frame === 14 ? [-75, -40, -5, 30].map(a => line([24, 33].map(r => [mouth[0] + 6 + Math.cos(a * rad) * r, mouth[1] + Math.sin(a * rad) * r * .9]), 1.5)).join('') : '';
+  // The frisbee glides in an arc that ends in the dog's mouth.
+  let disc = [...mouth, level];
+  const caught = DOG.RUN + DOG.CATCH;
+  if (t < caught) {
+    const u = t / caught, end = dogDrawing.catchAt || (dogDrawing.catchAt = (() => { dogDrawing.catchAt = [0, 0]; return dogDrawing(caught + 1e-6).mouth; })());
+    disc = [5 + (end[0] + 9 - 5) * u, 70 * (1 - u) ** 2 + 2 * u * (1 - u) * 12 + end[1] * u * u, -8 + 8 * u];
+  } else disc = [...head([34, 4]), level];
+  const frisbee = '<ellipse rx="14" ry="3.6" transform="translate(' + disc[0].toFixed(1) + ' ' + disc[1].toFixed(1) + ') rotate(' + disc[2].toFixed(1) + ')"/>';
 
-  return ground + speed + solid(far) + solid([tail, torso, neck, chin, skull, ...back(p.h[0], 0), ...front(p.f[0], 0)]) + marks +
-    (held ? disc([mouth[0], mouth[1], p.r + level]) + solid([[[17, -3], [26, -3.5], [30, 0], [28, 5], [18, 6]].map(head)]) + '<path class="paper" d="' + curve([[8, -4], [20, -2], [20, 5], [8, 8]].map(head), true) + '"/>' : disc(p.disc)) +
-    line([[27, 5], [18, 6.5], [10, 6]].map(head), 1.2) +
-    solid([ear]) + line([[-3, 4], [-3, 14]].map(c => head(turn(c, p.ear + 6, [-4, -9]))), .8) +
-    '<path class="ink" d="' + curve(nose, true) + '"/><circle class="ink" cx="' + eye[0].toFixed(1) + '" cy="' + eye[1].toFixed(1) + '" r="1.9"/>' + pop;
+  const svg = '<path d="M14 ' + (DOG.GROUND + 1.5) + 'H466"/>' + legs + tail + frisbee + outline + ear + dot(head([7, -3]), 1.7) + dot(head([25, 1]), 2.6);
+  return { svg, mouth };
 }
 
 function playFrisbeeDog() {
-  const svg = document.getElementById('frisbee-dog'), last = DOG_FRAMES.length - 1;
-  const show = i => {
-    svg.innerHTML = dogDrawing(i);
-    if (i < last) setTimeout(show, DOG_FRAME_MS, i + 1);
+  const el = document.getElementById('frisbee-dog'), end = DOG.RUN + DOG.END;
+  const show = t => { el.innerHTML = dogDrawing(t).svg; };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return show(end);
+  let start = null, drawn = -1;
+  const tick = now => {
+    if (start === null) start = now;
+    const frame = Math.floor((now - start) / 1000 * 30);  // 30 drawings a second
+    if (frame !== drawn) show(Math.min(end, (drawn = frame) / 30));
+    if (frame / 30 < end) requestAnimationFrame(tick);
   };
-  show(matchMedia('(prefers-reduced-motion: reduce)').matches ? last : 0);
+  requestAnimationFrame(tick);
 }
 
 // The contact boxes and the note about saved details are shared with the booking pages, so there is
