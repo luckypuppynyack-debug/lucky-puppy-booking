@@ -700,8 +700,9 @@ function pupMeetsButterfly() {
 function pupBuriesBone() {
   const frames = [], X = 118, BONE = [X + 42, 92, 0], HOLE = PUP_HOLE, add = (pose, extra) => frames.push([...pose, extra]);
   // The butterfly leads the way in, then flutters off the other side by itself.
-  const fly = () => { const i = frames.length; return [18 + i * 17, 34 + Math.sin(i * .9) * 10, i % 2 ? 12 : -10]; };
-  for (let i = 0; i < 8; i++) add([X - 176 + i * 22, ...PUP_BOUND[i % 4]], { bone: [BONE[0] + 250 * (1 - i / 8) ** 1.5, BONE[1], 0], butterfly: fly() });
+  const fly = () => { const i = frames.length; return [22 + 14.5 * Math.min(i, 12) + 13 * Math.max(0, i - 12), 34 + Math.sin(i * .9) * 10, i % 2 ? 12 : -10]; };
+  // The bone eases into view as he runs up to it.
+  for (let i = 0; i < 12; i++) add([X - 174 + i * 14.5, ...PUP_BOUND[i % 4]], { bone: [BONE[0] + 226 * (1 - i / 12) ** 1.15, BONE[1], 0], butterfly: fly() });
   add([X - 3, -2, -6, 30, 30, 30, -10], { bone: BONE, nod: 14, butterfly: fly() });  // what's this?
   for (let i = 0; i < 5; i++) add([X, 0, 0, 0, 0, 8, i % 2 ? 5 : -25], { bone: BONE, nod: 24, butterfly: fly() });
   add([X + 2, 1, 9, -8, 16, -10, -20], { bone: BONE, nod: 42, butterfly: fly() });
@@ -751,18 +752,31 @@ function pupLeaves([x, lift, , , , , , extra]) {
     const i = frames.length + 1, u = Math.min(1, i / 9), flutter = Math.sin(i * .9);
     return [butterfly[0] + (at + 92 - butterfly[0]) * u, butterfly[1] + (32 - butterfly[1]) * u + flutter * 6 * u, flutter * 14];
   };
-  const wait = butterfly ? 4 : 1;  // the butterfly gets a head start
-  for (let i = 0; i < wait; i++) frames.push([x - i * .7, lift / 2, -i * 3, i * 8, i * 5, 15, i % 2 ? 5 : -25, { mouth, ...ground, nod: -i * 4, butterfly: fly() }]);
+  const wait = butterfly ? 4 : block === null ? 1 : 2;  // the butterfly gets a head start
+  for (let i = 0; i < wait; i++) frames.push([x - i * .7, Math.max(0, lift / 2) - i * .8, -i * 3, i * 8, i * 5, 15, i % 2 ? 5 : -25, { mouth, ...ground, nod: -i * 4, butterfly: fly() }]);
   for (let i = 0; at < 410; i++) {
     const speed = Math.min(27, 13 + i * 5);
     follow = block !== null && slide < block + 30 ? speed * .88 : follow * .55;
     slide += follow;
     at += speed - follow;
-    const pose = PUP_BOUND[i % 4], hop = block === null ? 0 : Math.max(0, 14 * (1 - ((at - block + slide) / 50) ** 2));
-    frames.push([at, pose[0] + hop, ...pose.slice(1), { mouth, ...ground, slide, butterfly: fly() }]);
+    // One clean leap over whatever's in the way: "over" goes 0 to 1 to 0.
+    const past = block === null ? 99 : at - block + slide, over = Math.abs(past) < 62 ? (1 + Math.cos(Math.PI * past / 62)) / 2 : 0;
+    const leap = [20, past * .16, -48, 48, 45, -5], pose = PUP_BOUND[i % 4].map((v, n) => v + (leap[n] - v) * Math.min(1, over * 1.3));
+    frames.push([at, ...pose, { mouth, ...ground, slide, butterfly: fly() }]);
   }
   for (let i = 0; i < 2; i++) frames.push([500, 0, 0, 0, 0, 0, 0, {}]);
-  return frames;
+  return pupSmooth(frames);
+}
+
+// Adds a drawing halfway between each pair, each shown for half as long, so he runs more smoothly.
+function pupSmooth(frames) {
+  const mid = (a, b) => a + (b - a) / 2;
+  return frames.flatMap((a, i) => {
+    const b = frames[i + 1], now = [...a.slice(0, 7), { ...a[7], half: true }];
+    if (!b || b[0] === 500) return [now];
+    const p = a[7], q = b[7], between = a.slice(0, 7).map((v, n) => mid(v, b[n]));
+    return [now, [...between, { ...p, half: true, nod: mid(p.nod || 0, q.nod || 0), slide: mid(p.slide || 0, q.slide || 0), butterfly: p.butterfly && p.butterfly.map((v, n) => mid(v, q.butterfly[n])) }]];
+  });
 }
 
 function pupDrawing(picture, frame) {
@@ -837,8 +851,9 @@ function playPup(scene, sameSpot) {
   const stage = document.getElementById('pup-stage'), next = sameSpot || PUP_SCENES[scene];
   const show = (frames, i) => {
     pupNow = frames[i];
-    stage.innerHTML = pupDrawing(pupNow, i);
-    if (i + 1 < frames.length) pupTimer = setTimeout(show, PUP_FRAME_MS, frames, i + 1);
+    const half = pupNow[7].half;
+    stage.innerHTML = pupDrawing(pupNow, half ? i >> 1 : i);
+    if (i + 1 < frames.length) pupTimer = setTimeout(show, half ? PUP_FRAME_MS / 2 : PUP_FRAME_MS, frames, i + 1);
   };
   clearTimeout(pupTimer);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return show(next.slice(-1), 0);
