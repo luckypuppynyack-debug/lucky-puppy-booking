@@ -174,7 +174,7 @@
   .times button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
   @media (max-width: 480px) { .times { grid-template-columns: 1fr 1fr; } }
   .trait { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); font-size: 14px; cursor: pointer; transition: border-color .15s, background .15s; }
-  .trait-note { font-size: 13px; line-height: 1.5; color: var(--text-muted); margin: -2px 2px 6px; }
+  .trait-note { display: block; font-size: 13px; line-height: 1.45; color: var(--text-muted); margin-top: 2px; }
   .trait input { width: 17px; height: 17px; accent-color: var(--green); flex-shrink: 0; }
   .trait:hover { border-color: var(--green); }
   .trait:has(input:checked) { border-color: var(--green); background: var(--green-light); color: var(--green-dark); }
@@ -445,6 +445,7 @@
         </div>
         <div class="btn-row">
           <button class="btn-back" onclick="showFlow(2)">&larr; Back</button>
+          <button class="btn-next" onclick="flowNext()">Continue &rarr;</button>
         </div>
       </div>
     </section>
@@ -566,8 +567,7 @@ function openMeetTimes(day) {
   return MEET.times.filter(t => !taken.includes(t) && (day > todayStr() || t > nowTime));
 }
 
-// Shows what's open over the next 12 weeks, keeping any choice that still is. Choosing a time
-// goes straight on to the next question.
+// Shows what's open over the next 12 weeks, keeping any choice that still is.
 function fillMeetLists() {
   const days = [];
   for (let d = todayStr(), i = 0; i < 84; i++, d = dayAfter(d)) {
@@ -577,8 +577,12 @@ function fillMeetLists() {
   const list = document.getElementById('meet-date'), was = list.value;
   list.replaceChildren(new Option('Choose a date', ''), ...days.map(d => new Option(showDate(d, { weekday: 'short', month: 'short', day: 'numeric' }), d)));
   list.value = days.includes(was) ? was : '';
+  fillMeetTimes();
+}
 
-  const times = list.value ? openMeetTimes(list.value) : [], chosen = document.getElementById('meet-time');
+// The open times on the chosen date, as buttons.
+function fillMeetTimes() {
+  const date = v('meet-date'), times = date ? openMeetTimes(date) : [], chosen = document.getElementById('meet-time');
   if (!times.includes(chosen.value)) chosen.value = '';
   document.getElementById('meet-times-field').hidden = !times.length;
   document.getElementById('meet-times').replaceChildren(...times.map(t => {
@@ -586,11 +590,16 @@ function fillMeetLists() {
     b.type = 'button';
     b.textContent = showTime(t);
     b.setAttribute('aria-pressed', t === chosen.value);
-    b.onclick = () => { chosen.value = t; fillMeetLists(); flowNext(); };
+    b.onclick = () => {
+      chosen.value = t;
+      fillMeetTimes();
+      showErr('err-meet-when', false);
+      document.querySelector('#meet-times [aria-pressed="true"]').focus();
+    };
     return b;
   }));
 }
-document.getElementById('meet-date').addEventListener('change', fillMeetLists);
+document.getElementById('meet-date').addEventListener('change', () => { fillMeetTimes(); showErr('err-meet-when', false); });
 document.getElementById('date-start').addEventListener('change', applyMinDates);
 
 // What's wrong with the chosen dates, or '' if they're fine. (YYYY-MM-DD text compares in date order.)
@@ -632,10 +641,12 @@ function goTo(page) {
 }
 
 // ── MEET & GREET FLOW ──
-const TRAITS = ['House trained', 'Reactivity', 'Anxiety', 'Stomach issues', 'Resource guarding'];
-// What a checkbox means, shown under it.
-const TRAIT_NOTES = {
+// Each checkbox and what it means, shown inside its box.
+const TRAITS = {
   'House trained': 'Trained to potty outside. Pee pads don\'t count.',
+  'Reactivity': 'Growls or lunges at triggers.',
+  'Anxiety': 'Does not settle easily in new environments or when alone.',
+  'Stomach issues': 'Frequent vomiting/diarrhea, or needs a special diet.',
   'Resource guarding': 'Growls or snaps over food, toys or favorite spots.',
 };
 let flowStep = 0, flowTurn = 0, meetTraits = [[]];  // the ticked traits, one list per dog
@@ -646,213 +657,14 @@ function startMeet() {
   showFlow(1);
 }
 
-// ── THE PUP'S STORY ──
-// A stop motion doodle of a chubby pup that runs through the meet & greet screens. There is one
-// stage, which stays put while the words around it change, so the ground line never moves:
-//   1. He catches a frisbee.  2. A butterfly lands on his nose and the frisbee falls.
-//   3. He finds a bone, ignores the butterfly and buries the bone.  4. He falls asleep and the
-//   butterfly lands on his nose. He sleeps on through the thank-you screen.
-// On every change of screen he runs off to the right (after the butterfly, if it's there), then
-// comes back in from the left. Decoration only: nothing else depends on it.
-const PUP_FRAME_MS = 95;
-// Each drawing: x, height off the ground, tilt (nose up is negative), back legs, front legs
-// (degrees, forward is positive), ear, tail, then anything else in the picture:
-//   mouth: 'frisbee' or 'bone'   nod: head down, in degrees   slide: how far the things on the ground have
-//   moved off to the left, as if we're following him
-//   frisbee, butterfly, bone: [x, y, turn]
-//   drop: head lowered   asleep: eyes closed, and how long for (drives the z's)
-//     dirt: a pile's height   dig: which spray of dirt
-const PUP_BOUND = [[3, -7, -10, 35, 15, 10], [9, 0, -50, 50, 40, 0], [4, 7, -35, 20, 50, 5], [0, 2, 30, -25, 15, 15]];
-const PUP_HOLE = 202;  // where he buries the bone
-const PUP_SCENES = { 1: pupCatches(), 2: pupMeetsButterfly(), 3: pupBuriesBone(), 4: pupSleeps() };
-
-function pupCatches() {
-  return [
-    ...Array.from({ length: 9 }, (_, i) => [-40 + i * 22, ...PUP_BOUND[i % 4], { frisbee: [12 + i * 22, 36 - 16 * Math.sin(i / 4.5), -5] }]),
-    [153, -3, -6, 25, 15, 5, 10, { frisbee: [208, 20, -5] }],
-    [172, 12, -26, -25, 40, 25, 0, { frisbee: [226, 19, -5] }],
-    [192, 28, -20, -45, 45, 45, -10, { frisbee: [239, 19, -5] }],
-    [208, 34, -10, -45, 45, 55, -15, { mouth: 'frisbee' }],
-    [222, 27, 2, -25, 35, 65, -20, { mouth: 'frisbee' }],
-    [233, 10, 9, -10, 20, 60, -20, { mouth: 'frisbee' }],
-    [239, -3, 3, 15, -12, 5, 0, { mouth: 'frisbee' }],
-    ...[-25, 5, -25, 5, -15].map(tail => [240, 0, 0, 0, 0, 0, tail, { mouth: 'frisbee' }]),
-  ];
+// The doodle pup is in pup.js, which only this flow loads. It's decoration: without it the form still works.
+let pupFile = null;
+function withPup(act) {
+  pupFile = pupFile || import('./pup.js');
+  pupFile.then(act).catch(() => {});
 }
 
-function pupMeetsButterfly() {
-  const frames = [], X = 130, NOSE = [X + 44, 48], add = (pose, extra) => frames.push([...pose, extra]);
-  // The butterfly flutters down from the right and lands at drawing 20.
-  const down = () => {
-    const u = Math.min(1, frames.length / 20), left = 1 - u;
-    return [NOSE[0] + 165 * left, NOSE[1] - 38 * left * u * 2 - 30 * left + Math.sin(u * 15) * 9 * left, Math.sin(u * 15) * 20 * left];
-  };
-  for (let i = 0; i < 8; i++) add([X - 176 + i * 22, ...PUP_BOUND[i % 4]], { mouth: 'frisbee', butterfly: down() });
-  add([X - 2, 0, 3, 12, -10, 5, 0], { mouth: 'frisbee', butterfly: down() });
-  for (let i = 0; i < 11; i++) add([X, 0, 0, 0, 0, i > 4 ? 12 : 0, i % 2 ? 0 : -18], { mouth: 'frisbee', nod: i > 2 ? -10 + i : -3, butterfly: down() });
-  // It lands. He freezes, the frisbee falls out of his mouth, and there they stay.
-  for (let i = 0; i < 6; i++) add([X, 0, 0, 0, 0, 18, -30], { mouth: 'frisbee', butterfly: [...NOSE, 0] });
-  [[X + 48, 72, 10], [X + 49, 86, 18], [X + 50, 91, -6], [X + 50, 93, 0]].forEach(frisbee => add([X, 0, 0, 0, 0, 18, -30], { frisbee, butterfly: [...NOSE, 0] }));
-  for (let i = 0; i < 7; i++) add([X, 0, 0, 0, 0, 12, i % 2 ? 0 : -25], { frisbee: [X + 50, 93, 0], butterfly: [...NOSE, 0] });
-  return frames;
-}
-
-function pupBuriesBone() {
-  const frames = [], X = 118, BONE = [X + 42, 92, 0], HOLE = PUP_HOLE, add = (pose, extra) => frames.push([...pose, extra]);
-  // The butterfly leads the way in, then flutters off the other side by itself.
-  const fly = () => { const i = frames.length; return [22 + 14.5 * Math.min(i, 12) + 13 * Math.max(0, i - 12), 34 + Math.sin(i * .9) * 10, i % 2 ? 12 : -10]; };
-  // The bone eases into view as he runs up to it.
-  for (let i = 0; i < 12; i++) add([X - 174 + i * 14.5, ...PUP_BOUND[i % 4]], { bone: [BONE[0] + 226 * (1 - i / 12) ** 1.15, BONE[1], 0], butterfly: fly() });
-  add([X - 3, -2, -6, 30, 30, 30, -10], { bone: BONE, nod: 14, butterfly: fly() });  // what's this?
-  for (let i = 0; i < 5; i++) add([X, 0, 0, 0, 0, 8, i % 2 ? 5 : -25], { bone: BONE, nod: 24, butterfly: fly() });
-  add([X + 2, 1, 9, -8, 16, -10, -20], { bone: BONE, nod: 42, butterfly: fly() });
-  add([X + 4, 1, 13, -14, 24, -20, -25], { bone: BONE, nod: 54, butterfly: fly() });
-  add([X + 3, 1, 8, -8, 14, -5, -25], { mouth: 'bone', nod: 24, butterfly: fly() });
-  for (let i = 0; i < 4; i++) add([X + 2, 0, -3, 0, 0, 0, i % 2 ? 8 : -28], { mouth: 'bone', nod: -8, butterfly: fly() });
-  for (let i = 0; i < 4; i++) add([X + 12 + i * 11, 1 + (i % 2) * 3, 0, i % 2 ? 22 : -22, i % 2 ? -22 : 24, 8, -10], { mouth: 'bone', butterfly: fly() });
-  // Digs with his front paws, puts the bone in, then pushes the dirt over it with his nose.
-  const D = HOLE - 43;
-  for (let i = 0; i < 10; i++) add([D + 5, 1, 9, -12, i % 2 ? 42 : -14, i % 2 ? 10 : -2, i % 2 ? 0 : -25], { mouth: 'bone', nod: 12, dig: i, dirt: 1 + i * .7 });
-  add([D + 3, 1, 10, -12, 22, -12, -20], { mouth: 'bone', nod: 36, dirt: 8 });
-  for (let i = 0; i < 3; i++) add([D - 3, 0, 2, 0, 4, 0, i % 2 ? 5 : -25], { bone: [HOLE, 82, 80], nod: 12, dirt: 8 });
-  [[83, 24], [87, 34], [87, 22], [92, 40], [92, 26], [99, 44]].forEach(([y, nod], i) => add([D + (i % 2) * 3, 0, i % 2 ? 8 : 2, i % 2 ? -8 : 0, i % 2 ? 14 : 4, 0, i % 2 ? 5 : -25], { bone: y < 99 ? [HOLE, y, 80] : null, nod, dirt: 9 + i }));
-  for (let i = 0; i < 4; i++) add([D, 0, -3, 0, i % 2 ? 0 : 48, 0, i % 2 ? 5 : -28], { nod: 8, dirt: i % 2 ? 11 : 13 });  // pat, pat
-  for (let i = 0; i < 4; i++) add([D, 0, -3, 0, 0, 0, i % 2 ? 8 : -28], { nod: -6, dirt: 11 });
-  return frames;
-}
-
-function pupSleeps() {
-  const frames = [], X = 142, NOSE = [X + 46, 71], add = (pose, extra) => frames.push([...pose, extra]);
-  for (let i = 0; i < 8; i++) add([X - 176 + i * 22, ...PUP_BOUND[i % 4]], {});
-  add([X - 2, 0, 3, 12, -10, 5, 0], {});
-  for (let i = 0; i < 4; i++) add([X, 0, 0, 0, 0, 0, i % 2 ? 5 : -25], { nod: i * 2 });
-  // Flops down for a rest.
-  [[-2, 20, 24, 0], [-6, 45, 50, 10], [-11, 72, 76, 22], [-13, 88, 88, 32]].forEach(([lift, back, front, tail], i) => add([X, lift, 0, back, front, 0, tail], { nod: 5, drop: i * 2 }));
-  const lie = (extra, up = 0) => add([X, -13 + up, 0, 88, 88, 0, 34], { nod: 5, drop: 7 + up, ...extra });
-  for (let i = 0; i < 6; i++) lie({});
-  // He nods off, then the butterfly comes back and settles on his nose.
-  const COMES = 28, LANDS = COMES + 22;
-  for (let i = 1; i <= 150; i++) {
-    const left = Math.max(0, (LANDS - i) / 22), sway = Math.sin(i * .8);
-    const butterfly = i < COMES ? null : [NOSE[0] + 170 * left, NOSE[1] - 50 * left - 60 * left * (1 - left) + sway * 7 * left, sway * 18 * left];
-    lie({ asleep: i, butterfly, calm: i > LANDS }, Math.floor(i / 9) % 2 * .8);
-  }
-  return frames;
-}
-
-// How he leaves, from whatever he's doing. We follow him as he runs, so anything on the ground slides
-// off to the left (he hops over it on the way). Once it's gone he pulls ahead and runs off to the
-// right, with anything he's carrying and the butterfly just in front.
-function pupLeaves([x, lift, , , , , , extra]) {
-  const { mouth, frisbee, bone, dirt, butterfly } = extra, frames = [], ground = { frisbee, bone, dirt };
-  const block = dirt ? PUP_HOLE : frisbee && frisbee[1] > 80 ? frisbee[0] : bone ? bone[0] : null;
-  let at = x, slide = 0, follow = 0;
-  const fly = () => {
-    if (!butterfly) return null;
-    const i = frames.length + 1, u = Math.min(1, i / 9), flutter = Math.sin(i * .9);
-    return [butterfly[0] + (at + 92 - butterfly[0]) * u, butterfly[1] + (32 - butterfly[1]) * u + flutter * 6 * u, flutter * 14];
-  };
-  const wait = butterfly ? 4 : dirt ? 2 : 1;  // the butterfly gets a head start
-  for (let i = 0; i < wait; i++) frames.push([x - i * .7, Math.max(0, lift / 2) - (dirt ? i * .8 : 0), -i * 3, i * 8, i * 5, 15, i % 2 ? 5 : -25, { mouth, ...ground, nod: -i * 4, butterfly: fly() }]);
-  for (let i = 0; at < 410; i++) {
-    const speed = Math.min(27, 13 + i * 5);
-    follow = block !== null && slide < block + 30 ? speed * .88 : follow * .55;
-    slide += follow;
-    at += speed - follow;
-    // A little hop over the frisbee, or one clean leap over the dirt pile: "over" goes 0 to 1 to 0.
-    const past = block === null ? 99 : at - block + slide, run = PUP_BOUND[i % 4];
-    const over = Math.abs(past) < 62 ? (1 + Math.cos(Math.PI * past / 62)) / 2 : 0, leap = [20, past * .16, -48, 48, 45, -5];
-    const pose = dirt ? run.map((v, n) => v + (leap[n] - v) * Math.min(1, over * 1.3)) : [run[0] + Math.max(0, 14 * (1 - (past / 50) ** 2)), ...run.slice(1)];
-    frames.push([at, ...pose, { mouth, ...ground, slide, butterfly: fly() }]);
-  }
-  for (let i = 0; i < 2; i++) frames.push([500, 0, 0, 0, 0, 0, 0, {}]);
-  return frames;
-}
-
-function pupDrawing(picture, frame) {
-  const [x, lift, tilt, back, front, earTilt, tailTilt, extra] = picture, rad = Math.PI / 180;
-  const nod = extra.nod || 0;
-  const flap = extra.calm ? Math.floor(frame / 5) : frame;  // the butterfly's wings slow down once it lands
-  if (extra.asleep) frame = Math.floor(frame / 5);  // and his outline hardly stirs
-  const turn = ([px, py], deg, [ox, oy]) => {
-    const c = Math.cos(deg * rad), s = Math.sin(deg * rad);
-    return [ox + px * c - py * s, oy + px * s + py * c];
-  };
-  let seed = frame * 97 + 13;  // a slight wobble, different in each drawing
-  const shaky = n => { seed = (seed * 16807 + 11) % 2147483647; return n + (seed / 2147483647 - .5) * .9; };
-  const at = ([a, b]) => a.toFixed(1) + ' ' + b.toFixed(1);
-  // A closed shape with straight sides and soft corners.
-  const shape = (pts, soft) => {
-    const q = pts.map(p => p.map(shaky));
-    return q.map((p, i) => {
-      const toward = o => { const l = Math.hypot(o[0] - p[0], o[1] - p[1]), k = Math.min(soft, l / 2) / l; return [p[0] + (o[0] - p[0]) * k, p[1] + (o[1] - p[1]) * k]; };
-      return (i ? 'L' : 'M') + at(toward(q[(i || q.length) - 1])) + 'Q' + at(p) + ' ' + at(toward(q[(i + 1) % q.length]));
-    }).join('') + 'Z';
-  };
-  const path = (d, kind) => '<path class="' + kind + '" d="' + d + '"/>';
-  const oval = ([a, b], rx, ry, deg, kind) => '<ellipse class="' + kind + '" rx="' + rx + '" ry="' + ry + '" transform="translate(' + at([a, b]) + ') rotate(' + deg.toFixed(1) + ')"/>';
-  const body = p => turn(p, tilt, [x, 74 - lift]);
-  const head = p => turn(turn(p, nod - tilt * .5, [19, -15 + Math.max(0, nod) * .12 + (extra.drop || 0)]), tilt, [x, 74 - lift]);
-  const leg = (hip, angle) => shape([[-4, -4], [4, -4], [4.5, 17], [-4, 17]].map(p => body(turn(p, -angle, hip))), 3.5);
-  const dot = (p, r) => { const [a, b] = head(p); return '<circle class="ink" cx="' + a.toFixed(1) + '" cy="' + b.toFixed(1) + '" r="' + r + '"/>'; };
-
-  const frisbee = ([a, b, deg]) => oval([a, b], 11, 3.2, deg, 'pen');
-  const bone = ([a, b, deg]) => {
-    const on = p => turn(p, deg, [a, b]), bar = shape([[-7, -2], [7, -2], [7, 2], [-7, 2]].map(on), .5);
-    const ends = kind => [[-8, -2.6], [-8, 2.6], [8, -2.6], [8, 2.6]].map(p => oval(on(p), 3, 3, 0, kind)).join('');
-    return path(bar, 'edge') + ends('edge') + path(bar, 'paper') + ends('paper');
-  };
-  const butterfly = ([a, b, deg]) => {
-    const open = flap % 2 ? 1 : .6, on = p => turn([p[0] * open, p[1]], deg, [a, b]);
-    const wings = [-1, 1].map(s => path(shape([[0, 1], [s * 3, 7], [s * 8, 6], [s * 8, 1]].map(on), 3), 'pen') + path(shape([[0, 1], [s * 3, -8], [s * 11, -9], [s * 10, 1]].map(on), 4), 'pen')).join('');
-    return wings + path('M' + at(turn([0, 5], deg, [a, b])) + 'L' + at(turn([0, -5], deg, [a, b])) + 'L' + at(turn([-3, -10], deg, [a, b])) + 'M' + at(turn([0, -5], deg, [a, b])) + 'L' + at(turn([3, -10], deg, [a, b])), 'wire');
-  };
-
-  // Body and near legs share one outline: edges first, then the insides on top.
-  const near = [shape([[-23, -10], [22, -11], [23, 9], [-22, 10]].map(body), 9), leg([-15, 6], back), leg([14, 6], front)];
-  const far = [leg([-8, 5], Math.min(90, back + 12)), leg([20, 5], extra.dig === undefined ? Math.min(90, front + 12) : 28 - front)];
-  const tail = [[-21, -5], [-32, -5], [-32, -17]].map(p => body(turn([p[0] + 21, p[1] + 5], -tailTilt, [-21, -5])));
-  const face = shape([[-13, -13], [9, -13], [12, -4], [23, -3], [23, 8], [8, 11], [-12, 10]].map(head), 7);
-  const ear = shape([[-4, -2], [4, -2], [5, 15], [-6, 15]].map(p => head(turn(p, earTilt, [-7, -9]))), 4.5);
-  // Dirt flies back between his legs while he digs.
-  const spray = extra.dig === undefined ? '' : [0, 1, 2, 3, 4].map(i => {
-    const u = ((extra.dig * .37 + i * .21) % 1);
-    return '<circle class="ink" cx="' + (x - 6 - u * 48).toFixed(1) + '" cy="' + (94 - 130 * u * (1 - u) * (1 + i * .12)).toFixed(1) + '" r="' + (1.3 + i % 2 * .6) + '"/>';
-  }).join('');
-  const pile = extra.dirt ? path(shape([[186, 97], [194, 97 - extra.dirt * .8], [202, 97 - extra.dirt], [211, 97 - extra.dirt * .7], [219, 97]], 5), 'pen') : '';
-
-  // z z z
-  const zs = !extra.asleep ? '' : [0, 1, 2].map(i => {
-    const u = extra.asleep / 30 - i / 3, k = u % 1, s = 3 + k * 4, [a, b] = [x + 14 - k * 10 + Math.sin(k * 6) * 3, 52 - k * 40];
-    return u < 0 ? '' : '<path class="wire" opacity="' + Math.min(1, 2.6 * Math.sin(Math.PI * k)).toFixed(2) + '" d="M' + at([a, b]) + 'h' + s.toFixed(1) + 'l' + (-s).toFixed(1) + ' ' + s.toFixed(1) + 'h' + s.toFixed(1) + '"/>';
-  }).join('');
-  const moving = d => '<g transform="translate(' + (-(extra.slide || 0)).toFixed(1) + ' 0)">' + d + '</g>';
-  return spray + moving((extra.frisbee ? frisbee(extra.frisbee) : '') + (extra.bone ? bone(extra.bone) : '') +
-    (extra.bone && extra.dirt ? path('M180 98H226V112H180Z', 'paper') : '')) +
-    far.map(d => path(d, 'pen')).join('') + path('M' + at(tail[0]) + 'Q' + at(tail[1]) + ' ' + at(tail[2]), 'pen tail') +
-    near.map(d => path(d, 'edge')).join('') + near.map(d => path(d, 'paper')).join('') +
-    (extra.mouth === 'frisbee' ? frisbee([...head([29, 5]), nod + tilt * .5]) : '') + path(face, 'pen') + path(ear, 'pen') + (extra.asleep ? path('M' + at(head([2, -4])) + 'Q' + at(head([5, -.5])) + ' ' + at(head([8, -4])), 'wire') : dot([5, -4], 1.7)) + dot([22, -1], 2.8) +
-    (extra.mouth === 'bone' ? bone([...head([21, 8]), nod + tilt * .5 - 8]) : '') + moving(pile) + (extra.butterfly ? butterfly(extra.butterfly) : '') + zs;
-}
-
-// Moves the story on to a screen's scene, starting from whatever the pup is doing now.
-let pupTimer = null, pupNow = null;
-function playPup(scene, sameSpot) {
-  const stage = document.getElementById('pup-stage'), next = sameSpot || PUP_SCENES[scene];
-  const show = (frames, i) => {
-    pupNow = frames[i];
-    stage.innerHTML = pupDrawing(pupNow, i);
-    if (i + 1 < frames.length) pupTimer = setTimeout(show, PUP_FRAME_MS, frames, i + 1);
-  };
-  clearTimeout(pupTimer);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return show(next.slice(-1), 0);
-  const onStage = pupNow && !sameSpot && pupNow[0] > -30 && pupNow[0] < 400;
-  const frames = pupNow ? [...(onStage ? pupLeaves(pupNow) : []), ...next] : next;
-  pupTimer = setTimeout(show, pupNow ? 60 : 400, frames, 0);  // the first time, wait for the welcome to appear
-}
-
-// The thank-you screen keeps the same stage in the same place, so he sleeps right through the
-// change. If he'd finished dreaming, he starts again.
+// The thank-you screen keeps the same stage in the same place, so the pup sleeps right through the change.
 function showMeetThanks() {
   const box = document.querySelector('#page-4 .confirm'), stage = document.querySelector('.frisbee-dog');
   box.classList.add('with-pup');
@@ -860,8 +672,7 @@ function showMeetThanks() {
   box.prepend(document.querySelector('.flow-track'));
   document.getElementById('confirm-title').after(stage);
   goTo(4);
-  const nap = PUP_SCENES[4];
-  if (pupNow === nap[nap.length - 1]) playPup(4, nap.slice(-90));  // the z's repeat every 30 drawings
+  withPup(pup => pup.visit());
 }
 
 // Glides back to the top of the page, and says when it's there.
@@ -890,7 +701,7 @@ function showFlow(step) {
   if (step === 2) { showErr('err-traits', false); fillTraits(); }
   if (step === 3) fillMeetLists();
   document.getElementById('flow-progress').style.width = step * 25 + '%';
-  if (step !== flowStep) atTop.then(() => { if (flowStep === step) playPup(step); });
+  if (step !== flowStep) atTop.then(() => { if (flowStep === step) withPup(pup => pup.play(step)); });
   const enter = () => {
     document.querySelectorAll('.flow-screen, .flow-title').forEach(x => x.classList.remove('active', 'leaving'));
     if (from) from.classList.add('seen');
@@ -925,8 +736,6 @@ function validateMeetTime() {
   showErr('err-meet-when', !!problem);
   return !problem;
 }
-
-document.getElementById('meet-date').addEventListener('change', () => showErr('err-meet-when', false));
 
 // What's wrong with the chosen meet & greet time, or '' if it's fine.
 function meetTimeProblem() {
@@ -971,20 +780,19 @@ function fillTraits() {
     }
     const group = document.createElement('div');
     group.className = 'traits'; group.setAttribute('role', 'group'); group.setAttribute('aria-label', input.value.trim());
-    TRAITS.forEach(trait => {
+    Object.entries(TRAITS).forEach(([trait, meaning], n) => {
       const label = document.createElement('label'), box = document.createElement('input');
       label.className = 'trait'; box.type = 'checkbox'; box.checked = meetTraits[i].includes(trait);
-      box.onchange = () => { meetTraits[i] = TRAITS.filter(t => t === trait ? box.checked : meetTraits[i].includes(t)); checkTraits(false); };
-      label.append(box, trait);
+      box.onchange = () => { meetTraits[i] = Object.keys(TRAITS).filter(t => t === trait ? box.checked : meetTraits[i].includes(t)); checkTraits(false); };
+      const text = document.createElement('span'), name = document.createElement('span'), note = document.createElement('span');
+      name.textContent = trait; name.id = 'trait-name-' + i + '-' + n;
+      note.textContent = meaning; note.id = 'trait-note-' + i + '-' + n;
+      note.className = 'trait-note';
+      box.setAttribute('aria-labelledby', name.id);
+      box.setAttribute('aria-describedby', note.id);
+      text.append(name, note);
+      label.append(box, text);
       group.append(label);
-      if (TRAIT_NOTES[trait]) {
-        const note = document.createElement('p');
-        note.className = 'trait-note';
-        note.textContent = TRAIT_NOTES[trait];
-        note.id = 'trait-note-' + i + '-' + TRAITS.indexOf(trait);
-        box.setAttribute('aria-describedby', note.id);
-        group.append(note);
-      }
     });
     list.append(group);
   });
