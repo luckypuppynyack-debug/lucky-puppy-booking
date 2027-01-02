@@ -167,6 +167,17 @@
   .frisbee-dog .tail { fill: none; }
   .frisbee-dog .wire { fill: none; stroke-width: 1.3; }
   .frisbee-dog .ink { fill: #3a3a37; }
+  .play-again { display: block; margin: 0 auto; padding: 9px 18px; border: 1px solid var(--green); border-radius: 99px; background: none; color: var(--green-dark); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: opacity .2s ease, background .15s; }
+  .play-again:hover { background: var(--green-light); }
+  .play-again:disabled { opacity: .35; background: none; cursor: default; }
+  .play-again[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) { .play-again { display: none; } }
+  /* Ember's markings */
+  .frisbee-dog .tan { fill: #dda566; stroke: none; }
+  .frisbee-dog .white { fill: var(--bg); stroke: none; }
+  .frisbee-dog .white-wire { fill: none; stroke: var(--bg); stroke-width: 1.3; }
+  .frisbee-dog .brush { fill: none; stroke-width: 5; }
+  .frisbee-dog .brush-tip { fill: none; stroke: var(--bg); stroke-width: 2; }
   .traits { display: grid; gap: 8px; }
   .times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .times button { padding: 12px 4px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); font: inherit; font-size: 14px; color: var(--text); cursor: pointer; transition: border-color .15s, background .15s; }
@@ -228,6 +239,8 @@
     <div class="step-line" id="line-3"></div>
     <div class="step-dot" id="dot-4"><i class="ti ti-check" style="font-size:13px"></i></div>
   </div>
+
+  <div id="pup-home"><button type="button" class="play-again" id="play-again" onclick="playAgain()" hidden></button></div>
 
   <!-- Page 1: Service -->
   <div class="page active" id="page-1">
@@ -383,9 +396,9 @@
       <h2 class="flow-title line" id="flow-3-title" tabindex="-1">Let's schedule a meet and greet</h2>
       <h2 class="flow-title line" id="flow-4-title" tabindex="-1">Last thing! How can we reach you?</h2>
     </div>
-    <svg class="frisbee-dog line" style="--n:.85" viewBox="0 -2 360 102" role="img" aria-label="Doodle of a pup playing">
+    <div id="pup-flow"><svg class="frisbee-dog line" style="--n:.85" viewBox="0 -2 360 102" role="img" aria-label="Doodle of a pup playing">
       <path class="pen" d="M0 97H360"/><g id="pup-stage"></g>
-    </svg>
+    </svg></div>
 
     <section class="flow-screen" id="flow-1">
       <p class="lead line" style="--n:2">To start, we'd love to hear about your dog.</p>
@@ -636,6 +649,7 @@ function goTo(page) {
   document.getElementById('page-' + currentPage).classList.add('active');
   document.getElementById('steps').hidden = page === 'meet' || (page === 4 && selectedService === 'meet');
   updateSteps(page);
+  if (page !== 'meet' && selectedService !== 'meet') showBookingPup(page);
   if (page === 3) { loadPrices(); updateEstimate(); }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -657,11 +671,33 @@ function startMeet() {
   showFlow(1);
 }
 
-// The doodle pup is in pup.js, which only this flow loads. It's decoration: without it the form still works.
+// Biscuit, the doodle pup, is in pup.js. He's decoration: without him the form still works.
 let pupFile = null;
 function withPup(act) {
   pupFile = pupFile || import('./pup.js');
   pupFile.then(act).catch(() => {});
+}
+
+// On the booking pages he fetches his ball for daycare or his overnight bag for boarding, and gets ready
+// with it on the dates page. Once it's booked he chases the ball, or catches a goodnight treat and goes
+// to bed. The button does it again, whenever he's ready.
+const PUP_SKITS = {
+  daycare: { toy: 'ball', again: 'Throw it again' },
+  boarding: { toy: 'bag', again: 'One more treat' },
+};
+
+function showBookingPup(page) {
+  const { toy, again } = (page > 1 && PUP_SKITS[selectedService]) || {};
+  const button = document.getElementById('play-again');
+  button.hidden = page !== 4 || !toy;
+  button.disabled = true;
+  button.textContent = again || '';
+  withPup(pup => pup.book(page, toy, () => { button.disabled = false; }));
+}
+
+function playAgain() {
+  document.getElementById('play-again').disabled = true;
+  withPup(pup => pup.playAgain());
 }
 
 // The thank-you screen keeps the same stage in the same place, so the pup sleeps right through the change.
@@ -685,9 +721,10 @@ function scrollUp() {
   });
 }
 
-// The contact boxes and the note about saved details are shared with the booking pages, so there is
-// only one copy of each: it moves to whichever page is in use.
+// Biscuit's stage, the contact boxes and the note about saved details are shared with the booking
+// pages, so there is only one copy of each: it moves to whichever page is in use.
 function placeSharedFields(inFlow) {
+  document.getElementById(inFlow ? 'pup-flow' : 'pup-home').prepend(document.querySelector('.frisbee-dog'));
   document.getElementById(inFlow ? 'owner-flow' : 'owner-home').append(document.getElementById('owner-fields'));
   document.getElementById(inFlow ? 'send-flow' : 'send-home').append(document.getElementById('send-extras'));
 }
@@ -1276,7 +1313,8 @@ async function submitForm() {
 // the other except through a link. "?service=daycare" and "?service=boarding" skip the first page.
 const linkedService = new URLSearchParams(location.search).get('service');
 if (linkedService === 'meet') { document.title = 'Meet & greet with Lucky Puppy · Nyack, NY'; startMeet(); }
-else if (SERVICES.includes(linkedService)) chooseService(linkedService);
+else if (SERVICES.includes(linkedService)) { placeSharedFields(false); chooseService(linkedService); }
+else goTo(1);
 </script>
 </body>
 </html>
